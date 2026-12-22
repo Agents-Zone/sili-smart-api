@@ -20,14 +20,11 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { Dialog } from '@/components/dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 
-import {
-  clearBindingCache,
-  getChannelAffinityBindings,
-} from './api'
+import { clearBindingCache, getChannelAffinityBindings } from './api'
 import type { ChannelAffinityBinding, ChannelAffinityToken } from './types'
 
 interface Props {
@@ -112,45 +109,49 @@ export function BindingDetailsDialog(props: Props) {
             {t('Failed to load bindings')}
           </div>
         )}
-        {!bindingsQuery.isPending && !bindingsQuery.isError && bindings.length === 0 && (
-          <div className='text-muted-foreground py-8 text-center'>
-            {t('No bindings')}
-          </div>
-        )}
-        {!bindingsQuery.isPending && !bindingsQuery.isError && bindings.length > 0 && (
-          <div className='grid gap-3'>
-            {bindings.map((binding) => (
-              <div
-                key={binding.channel_id}
-                className='grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3 border-b pb-2 last:border-0'
-              >
-                <div className='font-medium'>{binding.channel_name || '-'}</div>
-                <div className='grid gap-1'>
-                  {binding.tokens.map((token) => (
-                    <div
-                      key={token.key_suffix}
-                      className='flex items-center justify-between gap-2'
-                    >
-                      <span>{tokenDimensionLabel(token)}</span>
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        className='h-7 w-7 shrink-0'
-                        onClick={() =>
-                          setClearTarget({ binding, token })
-                        }
-                        title={t('Clear this binding')}
-                        aria-label={t('Clear this binding')}
+        {!bindingsQuery.isPending &&
+          !bindingsQuery.isError &&
+          bindings.length === 0 && (
+            <div className='text-muted-foreground py-8 text-center'>
+              {t('No bindings')}
+            </div>
+          )}
+        {!bindingsQuery.isPending &&
+          !bindingsQuery.isError &&
+          bindings.length > 0 && (
+            <div className='grid gap-3'>
+              {bindings.map((binding) => (
+                <div
+                  key={binding.channel_id}
+                  className='grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3 border-b pb-2 last:border-0'
+                >
+                  <div className='font-medium'>
+                    {binding.channel_name || '-'}
+                  </div>
+                  <div className='grid gap-1'>
+                    {binding.tokens.map((token) => (
+                      <div
+                        key={token.key_suffix}
+                        className='flex items-center justify-between gap-2'
                       >
-                        <X className='h-3 w-3' />
-                      </Button>
-                    </div>
-                  ))}
+                        <span>{tokenDimensionLabel(token)}</span>
+                        <Button
+                          variant='ghost'
+                          size='icon'
+                          className='h-7 w-7 shrink-0'
+                          onClick={() => setClearTarget({ binding, token })}
+                          title={t('Clear this binding')}
+                          aria-label={t('Clear this binding')}
+                        >
+                          <X className='h-3 w-3' />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
       </Dialog>
 
       <ConfirmDialog

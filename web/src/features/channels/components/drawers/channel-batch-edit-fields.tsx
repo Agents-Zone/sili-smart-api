@@ -17,13 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
 import type { ControllerRenderProps, UseFormReturn } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 
 import {
   SideDrawerSection,
   SideDrawerSectionHeader,
 } from '@/components/drawer-layout'
+import { MultiSelect } from '@/components/multi-select'
 import {
   FormControl,
   FormField,
@@ -32,7 +33,6 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { MultiSelect } from '@/components/multi-select'
 import {
   Select,
   SelectContent,
@@ -43,10 +43,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 
-import {
-  parseModelsString,
-  type ChannelBatchEditFormValues,
-} from '../../lib'
+import { parseModelsString, type ChannelBatchEditFormValues } from '../../lib'
 
 type SelectOption = { value: string; label: string }
 

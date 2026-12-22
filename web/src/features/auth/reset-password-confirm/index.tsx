@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useNavigate } from '@tanstack/react-router'
+import type { TFunction } from 'i18next'
 import { CheckIcon, CopyIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -179,13 +180,12 @@ export function ResetPasswordConfirm({
               newPassword ? false : loading || isActive || !isValidResetLink
             }
           >
-            {newPassword
-              ? t('auth.resetPasswordConfirm.backToLogin')
-              : isActive
-                ? t('auth.resetPasswordConfirm.retry', {
-                    seconds: secondsLeft,
-                  })
-                : t('auth.resetPasswordConfirm.confirm')}
+            {getSubmitButtonLabel({
+              t,
+              newPassword,
+              isActive,
+              secondsLeft,
+            })}
           </Button>
 
           {!newPassword && (
@@ -201,4 +201,21 @@ export function ResetPasswordConfirm({
       </div>
     </AuthLayout>
   )
+}
+
+function getSubmitButtonLabel(props: {
+  t: TFunction
+  newPassword: string
+  isActive: boolean
+  secondsLeft: number
+}): string {
+  if (props.newPassword) {
+    return props.t('auth.resetPasswordConfirm.backToLogin')
+  }
+  if (props.isActive) {
+    return props.t('auth.resetPasswordConfirm.retry', {
+      seconds: props.secondsLeft,
+    })
+  }
+  return props.t('auth.resetPasswordConfirm.confirm')
 }

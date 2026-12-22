@@ -7,7 +7,7 @@ published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even implied warranty of
+but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU Affero General Public License for more details.
 
@@ -90,13 +90,19 @@ export function TokenCharts(props: TokenChartsProps) {
     : timeGranularity
   const timePoints = useMemo(
     () =>
-      selectedDate && dayModeActive ? buildDayHourPoints(selectedDate) : undefined,
+      selectedDate && dayModeActive
+        ? buildDayHourPoints(selectedDate)
+        : undefined,
     [selectedDate, dayModeActive]
   )
 
   const handleRangeChange = useCallback(
     (days: number) => {
-      onFiltersChange({ ...props.filters, selectedRange: days, selectedDate: undefined })
+      onFiltersChange({
+        ...props.filters,
+        selectedRange: days,
+        selectedDate: undefined,
+      })
     },
     [onFiltersChange, props.filters]
   )
@@ -149,7 +155,15 @@ export function TokenCharts(props: TokenChartsProps) {
         rangeLabel,
         timePoints
       ),
-    [tokenData, isLoading, trendGranularity, t, topTokenLimit, rangeLabel, timePoints]
+    [
+      tokenData,
+      isLoading,
+      trendGranularity,
+      t,
+      topTokenLimit,
+      rangeLabel,
+      timePoints,
+    ]
   )
 
   return (

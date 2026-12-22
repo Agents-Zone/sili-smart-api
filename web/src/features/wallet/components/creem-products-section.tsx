@@ -42,6 +42,7 @@ export function CreemProductsSection({
     return (
       <div className='grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 md:grid-cols-3'>
         {Array.from({ length: 3 }).map((_, i) => (
+          // eslint-disable-next-line react/no-array-index-key -- 按位置生成的固定数量占位
           <Skeleton key={i} className='h-24 rounded-lg' />
         ))}
       </div>

@@ -21,9 +21,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StaticDataTable } from '@/components/data-table'
 import { JsonCodeEditor } from '@/components/json-code-editor'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StatusBadge, StatusBadgeList } from '@/components/status-badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -42,9 +42,9 @@ import { SettingsPageActionsPortal } from '../../components/settings-page-contex
 import { SettingsSection } from '../../components/settings-section'
 import { useUpdateOption } from '../../hooks/use-update-option'
 import { getCacheStats, clearAllCache, clearRuleCache } from './api'
+import { BindingDetailsDialog } from './binding-details-dialog'
 import { RULE_TEMPLATES, cloneTemplate, makeUniqueName } from './constants'
 import { RuleEditorDialog } from './rule-editor-dialog'
-import { BindingDetailsDialog } from './binding-details-dialog'
 import type { AffinityRule, CacheStats, ChannelAffinitySettings } from './types'
 
 function parseRules(jsonStr: string): AffinityRule[] {
@@ -563,9 +563,15 @@ export function ChannelAffinitySection(props: Props) {
           {cacheStats && (
             <span className='text-muted-foreground text-xs'>
               {t('Cache Entries')}:{' '}
-              <button type='button' className='cursor-pointer underline underline-offset-2' aria-label={t('View channel affinity bindings')} onClick={() => setBindingDetailsOpen(true)}>
+              <button
+                type='button'
+                className='cursor-pointer underline underline-offset-2'
+                aria-label={t('View channel affinity bindings')}
+                onClick={() => setBindingDetailsOpen(true)}
+              >
                 {cacheStats.total}
-              </button>{' '} / {cacheStats.cache_capacity} · {t('Exclusive Bindings')}:{' '}
+              </button>{' '}
+              / {cacheStats.cache_capacity} · {t('Exclusive Bindings')}:{' '}
               {formatStat(cacheStats.exclusive_bindings)} ·{' '}
               {t('Shared Bindings')}: {formatStat(cacheStats.shared_bindings)} ·{' '}
               {t('Degraded Reuse Total')}:{' '}

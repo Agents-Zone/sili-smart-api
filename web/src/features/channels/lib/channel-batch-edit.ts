@@ -69,12 +69,15 @@ const optionalText = (maxLength: number, tooLong: string) =>
     .refine((value) => codePointLength(filled(value)) <= maxLength, tooLong)
 
 const optionalInteger = (min: number, max: number, outOfRange: string) =>
-  z.string().optional().refine((value) => {
-    const raw = filled(value)
-    if (!raw) return true
-    const parsed = Number(raw)
-    return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max
-  }, outOfRange)
+  z
+    .string()
+    .optional()
+    .refine((value) => {
+      const raw = filled(value)
+      if (!raw) return true
+      const parsed = Number(raw)
+      return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max
+    }, outOfRange)
 
 /** Validate the mapping field for batch semantics; returns the i18n issue key or null. */
 const modelMappingIssue = (value: string | undefined): string | null => {
@@ -271,9 +274,9 @@ export function buildBatchEditSubmission(
   for (const descriptor of BATCH_EDIT_FIELDS) {
     const value = descriptor.read(values)
     if (value === undefined) continue
-    ;(
-      payload as unknown as Record<string, string | number | number[]>
-    )[descriptor.key] = value
+    ;(payload as unknown as Record<string, string | number | number[]>)[
+      descriptor.key
+    ] = value
     fields.push({ key: descriptor.key, label: descriptor.label })
   }
 

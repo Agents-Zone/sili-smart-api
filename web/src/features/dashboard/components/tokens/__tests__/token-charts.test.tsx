@@ -1,9 +1,27 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
 import assert from 'node:assert/strict'
 import { after, afterEach, describe, test } from 'node:test'
 
 import type { QueryClient } from '@tanstack/react-query'
-import type { Root } from 'react-dom/client'
 import { Window } from 'happy-dom'
+import type { Root } from 'react-dom/client'
 
 const domWindow = new Window()
 const domGlobals = [
@@ -47,9 +65,8 @@ const { labelDayButton } = await import('react-day-picker')
 const { enUS } = await import('react-day-picker/locale')
 const dayjs = (await import('@/lib/dayjs')).default
 const { getRollingDateRange } = await import('@/lib/time')
-const { resolveDayWindow } = await import(
-  '@/features/dashboard/lib/use-topn-time-range'
-)
+const { resolveDayWindow } =
+  await import('@/features/dashboard/lib/use-topn-time-range')
 const realApi = await import('@/features/dashboard/api')
 const { TokenCharts } = await import('../token-charts')
 
@@ -61,12 +78,10 @@ type TokenChartsFilters = Parameters<typeof TokenCharts>[0]['filters']
 const apiCalls: { start_timestamp: number; end_timestamp: number }[] = []
 mock.module('@/features/dashboard/api', () => ({
   ...realApi,
-  getTokenQuotaDataByTokens: (
-    params: {
-      start_timestamp: number
-      end_timestamp: number
-    }
-  ) => {
+  getTokenQuotaDataByTokens: (params: {
+    start_timestamp: number
+    end_timestamp: number
+  }) => {
     apiCalls.push({ ...params })
     return new Promise<{ success: boolean; data: [] }>(() => {})
   },
@@ -104,7 +119,12 @@ function FiltersHarness(props: {
 function baseFilters(
   overrides: Partial<TokenChartsFilters> = {}
 ): TokenChartsFilters {
-  return { timeGranularity: 'hour', selectedRange: 7, topLimit: 10, ...overrides }
+  return {
+    timeGranularity: 'hour',
+    selectedRange: 7,
+    topLimit: 10,
+    ...overrides,
+  }
 }
 
 // Always a resolvable past date, independent of the run date.
@@ -181,9 +201,7 @@ function tabTrigger(host: ParentNode, label: string): HTMLButtonElement {
   return tab
 }
 
-function datePickerTrigger(
-  host: ParentNode | null
-): HTMLButtonElement | null {
+function datePickerTrigger(host: ParentNode | null): HTMLButtonElement | null {
   if (!host) return null
   return host.querySelector<HTMLButtonElement>(
     'button[data-slot="popover-trigger"]'

@@ -7,7 +7,7 @@ published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even implied warranties of
+but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU Affero General Public License for more details.
 
@@ -199,14 +199,13 @@ describe('processTokenChartData trend', () => {
   })
 
   test('only includes top N series in trend values', () => {
-    const rows = [
-      item(1, 'A', DAY, 100_000),
-      item(2, 'B', DAY, 50_000),
-    ]
+    const rows = [item(1, 'A', DAY, 100_000), item(2, 'B', DAY, 50_000)]
     const { spec_token_trend } = processTokenChartData(rows, 'day', t, 1)
-    const tokens = [...new Set(
-      spec_token_trend.data[0].values.map((v: { Token: string }) => v.Token)
-    )]
+    const tokens = [
+      ...new Set(
+        spec_token_trend.data[0].values.map((v: { Token: string }) => v.Token)
+      ),
+    ]
     assert.deepEqual(tokens, ['A'])
   })
 })
@@ -316,9 +315,7 @@ describe('processTokenChartData explicit time points', () => {
     )
     const values = spec_token_trend.data[0].values
     assert.equal(values.length, 24)
-    assert.ok(
-      !values.some((v: { Time: string }) => v.Time === '11-04 10:00')
-    )
+    assert.ok(!values.some((v: { Time: string }) => v.Time === '11-04 10:00'))
   })
 
   test('empty timePoints array falls back to data-derived points', () => {

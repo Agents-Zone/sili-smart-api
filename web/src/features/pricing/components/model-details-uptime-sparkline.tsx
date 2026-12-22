@@ -16,7 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Activity, AlertCircle, CheckCircle2 } from 'lucide-react'
+import {
+  Activity,
+  AlertCircle,
+  CheckCircle2,
+  type LucideIcon,
+} from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -143,6 +148,32 @@ export function UptimeSparkline(props: UptimeSparklineProps) {
 // Uptime status row — sparkline + summary text + status icon
 // ---------------------------------------------------------------------------
 
+type UptimeStatus = 'operational' | 'minor' | 'degraded' | 'major'
+
+const UPTIME_STATUS_ICONS: Record<UptimeStatus, LucideIcon> = {
+  operational: CheckCircle2,
+  minor: Activity,
+  degraded: AlertCircle,
+  major: AlertCircle,
+}
+
+const UPTIME_STATUS_COLOURS: Record<UptimeStatus, string> = {
+  operational: 'text-emerald-600 dark:text-emerald-400',
+  minor: 'text-emerald-600 dark:text-emerald-400',
+  degraded: 'text-amber-600 dark:text-amber-400',
+  major: 'text-rose-600 dark:text-rose-400',
+}
+
+function uptimeStatusLabel(
+  status: UptimeStatus,
+  t: (key: string) => string
+): string {
+  if (status === 'operational') return t('All systems operational')
+  if (status === 'minor') return t('Minor blips in the last 30 days')
+  if (status === 'degraded') return t('Degraded performance recently')
+  return t('Significant outages detected')
+}
+
 export function UptimeStatusRow(props: {
   series: UptimeDayPoint[]
   className?: string
@@ -156,30 +187,9 @@ export function UptimeStatusRow(props: {
     return 'major'
   }, [summary.uptime_pct])
 
-  const StatusIcon =
-    status === 'operational'
-      ? CheckCircle2
-      : status === 'minor'
-        ? Activity
-        : AlertCircle
-
-  const statusColour =
-    status === 'operational'
-      ? 'text-emerald-600 dark:text-emerald-400'
-      : status === 'minor'
-        ? 'text-emerald-600 dark:text-emerald-400'
-        : status === 'degraded'
-          ? 'text-amber-600 dark:text-amber-400'
-          : 'text-rose-600 dark:text-rose-400'
-
-  const statusLabel =
-    status === 'operational'
-      ? t('All systems operational')
-      : status === 'minor'
-        ? t('Minor blips in the last 30 days')
-        : status === 'degraded'
-          ? t('Degraded performance recently')
-          : t('Significant outages detected')
+  const StatusIcon = UPTIME_STATUS_ICONS[status]
+  const statusColour = UPTIME_STATUS_COLOURS[status]
+  const statusLabel = uptimeStatusLabel(status, t)
 
   return (
     <div

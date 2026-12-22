@@ -7,7 +7,7 @@ published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even implied warranty of
+but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU Affero General Public License for more details.
 
@@ -156,7 +156,9 @@ export function TopNChartsSection(props: TopNChartsSectionProps) {
         {props.onSelectedDateChange && (
           <DatePicker
             selected={
-              props.selectedDate ? dayjs(props.selectedDate).toDate() : undefined
+              props.selectedDate
+                ? dayjs(props.selectedDate).toDate()
+                : undefined
             }
             onSelect={handleSelectedDateSelect}
             onClear={handleSelectedDateClear}
@@ -205,10 +207,7 @@ export function TopNChartsSection(props: TopNChartsSectionProps) {
 
       <div className='grid gap-3'>
         {props.charts.map((chart) => (
-          <div
-            key={chart.value}
-            className='overflow-hidden rounded-lg border'
-          >
+          <div key={chart.value} className='overflow-hidden rounded-lg border'>
             <div className='flex w-full items-center gap-2 border-b px-3 py-2 sm:px-5 sm:py-3'>
               <IconBadge tone='info' size='sm'>
                 <props.icon />

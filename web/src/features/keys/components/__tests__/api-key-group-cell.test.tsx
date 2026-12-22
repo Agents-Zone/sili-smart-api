@@ -17,9 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import assert from 'node:assert/strict'
-import { after, describe, test } from 'node:test'
+import { after, afterEach, describe, test } from 'node:test'
 
 import { Window } from 'happy-dom'
+import type { ReactNode } from 'react'
+import type { Root } from 'react-dom/client'
 
 const domWindow = new Window()
 const domGlobals = [
@@ -95,25 +97,42 @@ function CellHarness(props: {
   )
 }
 
+// 渲染结果交给 afterEach 清理：断言失败时也必须卸载，否则残留的页面会让运行器
+// 把后续测试文件的用例组判定为定义在用例内部
+let rendered: { container: HTMLDivElement; root: Root } | null = null
+
+afterEach(async () => {
+  const current = rendered
+  rendered = null
+  if (current) {
+    await act(async () => current.root.unmount())
+    current.container.remove()
+  }
+  document.body.replaceChildren()
+})
+
+async function renderCell(element: ReactNode) {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  rendered = { container, root }
+  await act(async () => root.render(element))
+  return { container, root }
+}
+
 describe('API key group table cell', () => {
   after(() => {
     domWindow.close()
   })
 
   test('renders two unclipped rings and a localized Auto ratio when API data uses a nonlocalized string', async () => {
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-
-    await act(async () =>
-      root.render(
-        <CellHarness
-          group='auto'
-          ratio='自动'
-          crossGroupRetry
-          shouldReduceMotion={false}
-        />
-      )
+    const { container } = await renderCell(
+      <CellHarness
+        group='auto'
+        ratio='自动'
+        crossGroupRetry
+        shouldReduceMotion={false}
+      />
     )
 
     const badgeCell = container.querySelector<HTMLElement>(
@@ -150,18 +169,11 @@ describe('API key group table cell', () => {
     ].find((badge) => badge.textContent === 'Cross-group')
     assert.ok(crossGroupBadge)
     assert.equal(crossGroupBadge.closest('[data-auto-group-frame]'), null)
-
-    await act(async () => root.unmount())
-    container.remove()
   })
 
   test('keeps static Auto frames but omits both moving layers for reduced motion', async () => {
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-
-    await act(async () =>
-      root.render(<CellHarness group='auto' ratio='Auto' shouldReduceMotion />)
+    const { container } = await renderCell(
+      <CellHarness group='auto' ratio='Auto' shouldReduceMotion />
     )
 
     assert.equal(
@@ -172,18 +184,11 @@ describe('API key group table cell', () => {
       container.querySelectorAll('[data-auto-group-flow-border]').length,
       0
     )
-
-    await act(async () => root.unmount())
-    container.remove()
   })
 
   test('shows only the Auto badge when ratio data is unavailable', async () => {
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-
-    await act(async () =>
-      root.render(<CellHarness group='auto' shouldReduceMotion={false} />)
+    const { container } = await renderCell(
+      <CellHarness group='auto' shouldReduceMotion={false} />
     )
 
     assert.equal(
@@ -200,20 +205,11 @@ describe('API key group table cell', () => {
     )
     assert.equal(container.textContent?.includes('Auto'), true)
     assert.equal(container.textContent?.includes('Ratio'), false)
-
-    await act(async () => root.unmount())
-    container.remove()
   })
 
   test('narrows normal group ratios to numbers and never applies Auto rings', async () => {
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-
-    await act(async () =>
-      root.render(
-        <CellHarness group='vip' ratio='自动' shouldReduceMotion={false} />
-      )
+    const { container, root } = await renderCell(
+      <CellHarness group='vip' ratio='自动' shouldReduceMotion={false} />
     )
 
     assert.equal(container.textContent?.includes('vip'), true)
@@ -229,8 +225,5 @@ describe('API key group table cell', () => {
 
     assert.equal(container.textContent?.includes('3x'), true)
     assert.equal(container.querySelector('[data-auto-group-frame]'), null)
-
-    await act(async () => root.unmount())
-    container.remove()
   })
 })

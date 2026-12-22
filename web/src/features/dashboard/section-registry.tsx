@@ -82,9 +82,7 @@ export const DASHBOARD_DEFAULT_SECTION = dashboardRegistry.defaultSection
  * Landing section for /dashboard: admins go straight to token analytics,
  * everyone else (and unknown roles) lands on the public overview.
  */
-export function getDashboardDefaultSection(
-  role?: number
-): DashboardSectionId {
+export function getDashboardDefaultSection(role?: number): DashboardSectionId {
   return role != null && role >= ROLE.ADMIN ? 'tokens' : 'overview'
 }
 
@@ -95,6 +93,10 @@ export function getDashboardSectionNavItems(
   const all = dashboardRegistry.getSectionNavItems(t)
   if (options?.isAdmin) return all
   return all.filter(
-    (_, idx) => !('adminOnly' in DASHBOARD_SECTIONS[idx] && DASHBOARD_SECTIONS[idx].adminOnly)
+    (_, idx) =>
+      !(
+        'adminOnly' in DASHBOARD_SECTIONS[idx] &&
+        DASHBOARD_SECTIONS[idx].adminOnly
+      )
   )
 }

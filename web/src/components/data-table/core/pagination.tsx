@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type Table } from '@tanstack/react-table'
+import type { Table } from '@tanstack/react-table'
 import {
   ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
@@ -46,6 +46,18 @@ const PAGE_SIZE_SELECT_ITEMS = PAGE_SIZE_OPTIONS.map((pageSize) => ({
   label: pageSize,
 }))
 
+// 页码里的省略号最多出现两次且内容相同，按出现次序给它们各自稳定的 key
+function withPageItemKeys(pageNumbers: ReturnType<typeof getPageNumbers>) {
+  let ellipsisCount = 0
+  return pageNumbers.map((pageNumber) => ({
+    key:
+      pageNumber === '...'
+        ? `ellipsis-${(ellipsisCount += 1)}`
+        : `page-${pageNumber}`,
+    pageNumber,
+  }))
+}
+
 export function DataTablePagination<TData>({
   table,
 }: DataTablePaginationProps<TData>) {
@@ -55,7 +67,7 @@ export function DataTablePagination<TData>({
   const pageSize = pagination.pageSize
   const totalPages = table.getPageCount()
   const totalRows = table.getRowCount()
-  const pageNumbers = getPageNumbers(currentPage, totalPages)
+  const pageItems = withPageItemKeys(getPageNumbers(currentPage, totalPages))
 
   return (
     <div
@@ -118,8 +130,8 @@ export function DataTablePagination<TData>({
             <ChevronLeftIcon className='h-4 w-4' />
           </Button>
 
-          {pageNumbers.map((pageNumber, index) => (
-            <div key={`${pageNumber}-${index}`} className='flex items-center'>
+          {pageItems.map(({ key, pageNumber }) => (
+            <div key={key} className='flex items-center'>
               {pageNumber === '...' ? (
                 <span className='text-muted-foreground/60 px-0.5 text-sm @lg/pagination:px-1'>
                   ...

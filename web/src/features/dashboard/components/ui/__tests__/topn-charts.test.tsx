@@ -1,3 +1,21 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
 import assert from 'node:assert/strict'
 import { after, afterEach, describe, test } from 'node:test'
 
@@ -111,11 +129,7 @@ async function renderDatePicker(
   await act(async () =>
     root.render(
       <I18nextProvider i18n={i18n}>
-        <DatePicker
-          selected={undefined}
-          onSelect={() => {}}
-          {...props}
-        />
+        <DatePicker selected={undefined} onSelect={() => {}} {...props} />
       </I18nextProvider>
     )
   )
@@ -123,9 +137,9 @@ async function renderDatePicker(
 }
 
 function tabTrigger(host: ParentNode, label: string): HTMLButtonElement {
-  const tab = [...host.querySelectorAll<HTMLButtonElement>('[data-slot="tabs-trigger"]')].find(
-    (el) => el.textContent?.trim() === label
-  )
+  const tab = [
+    ...host.querySelectorAll<HTMLButtonElement>('[data-slot="tabs-trigger"]'),
+  ].find((el) => el.textContent?.trim() === label)
   assert.ok(tab, `tabs trigger "${label}" not rendered`)
   return tab
 }
@@ -145,9 +159,7 @@ function isTabDisabled(tab: HTMLElement): boolean {
   )
 }
 
-function datePickerTrigger(
-  host: ParentNode | null
-): HTMLButtonElement | null {
+function datePickerTrigger(host: ParentNode | null): HTMLButtonElement | null {
   if (!host) return null
   return host.querySelector<HTMLButtonElement>(
     'button[data-slot="popover-trigger"]'
@@ -168,6 +180,12 @@ after(() => {
 })
 
 describe('TopNChartsSection date filter', () => {
+  // 日历用例的目标日期取明天：它要么在当月，要么是下一月的 1 号，总在日历网格内
+  const today = dayjs()
+  const tomorrow = today.add(1, 'day')
+  // 年份下拉模式下日历最多导航到今年 12 月，一年的最后一天没有可点的未来日期
+  const testFutureDay = tomorrow.year() !== today.year() ? test.skip : test
+
   test('users shape without date callbacks renders no date picker and keeps tabs untouched', async () => {
     const { host } = await renderSection()
 
@@ -228,7 +246,11 @@ describe('TopNChartsSection date filter', () => {
     const clearButton = host.querySelector('[aria-label="Clear"]')
     assert.ok(clearButton, 'clear button not rendered')
 
-    await act(async () => clearButton.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+    await act(async () =>
+      clearButton.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true })
+      )
+    )
 
     assert.deepEqual(calls, [undefined])
     assert.equal(document.querySelector('[role="grid"]'), null)
@@ -272,7 +294,8 @@ describe('TopNChartsSection date filter', () => {
       ...document.querySelectorAll<HTMLButtonElement>('[role="grid"] button'),
     ].find(
       (el) =>
-        el.getAttribute('aria-label') === labelDayButton(pickedDate.toDate(), {}, { locale: enUS })
+        el.getAttribute('aria-label') ===
+        labelDayButton(pickedDate.toDate(), {}, { locale: enUS })
     )
     assert.ok(dayButton, `${pickedDay} day button not rendered`)
 
@@ -282,36 +305,42 @@ describe('TopNChartsSection date filter', () => {
     assert.equal(calls[0], pickedDay)
   })
 
-  test('future days in the calendar are disabled and report nothing', async () => {
-    const calls: (string | undefined)[] = []
-    // Navigate one month forward, then pick the 1st: always a future date
-    // and always inside the displayed month grid. Set day 1 before adding
-    // the month so dayjs month-end overflow cannot shift the target.
-    const futureDate = dayjs().date(1).add(1, 'month')
-    const { host } = await renderSection({
-      onSelectedDateChange: (date) => calls.push(date),
-    })
+  testFutureDay(
+    'future days in the calendar are disabled and report nothing',
+    async () => {
+      const calls: (string | undefined)[] = []
+      const { host } = await renderSection({
+        onSelectedDateChange: (date) => calls.push(date),
+      })
 
-    await act(async () => datePickerTrigger(host)?.click())
+      await act(async () => datePickerTrigger(host)?.click())
 
-    const nextButton = document.querySelector<HTMLButtonElement>(
-      'button.rdp-button_next'
-    )
-    assert.ok(nextButton, 'next-month navigation button not rendered')
-    await act(async () => nextButton.click())
+      // 只有明天已不在当月时才需要翻到下一月
+      if (!tomorrow.isSame(today, 'month')) {
+        const nextButton = document.querySelector<HTMLButtonElement>(
+          'button.rdp-button_next'
+        )
+        assert.ok(nextButton, 'next-month navigation button not rendered')
+        await act(async () => nextButton.click())
+      }
 
-    // The label uses the same source as the rendered calendar
-    // (date-fns PPPP, en-US).
-    const futureLabel = labelDayButton(futureDate.toDate(), {}, { locale: enUS })
-    const futureButton = [
-      ...document.querySelectorAll<HTMLButtonElement>('[role="grid"] button'),
-    ].find((el) => el.getAttribute('aria-label') === futureLabel)
-    assert.ok(futureButton, 'future day button not rendered')
-    assert.equal(futureButton.disabled, true)
+      // The label uses the same source as the rendered calendar
+      // (date-fns PPPP, en-US).
+      const futureLabel = labelDayButton(
+        tomorrow.toDate(),
+        {},
+        { locale: enUS }
+      )
+      const futureButton = [
+        ...document.querySelectorAll<HTMLButtonElement>('[role="grid"] button'),
+      ].find((el) => el.getAttribute('aria-label') === futureLabel)
+      assert.ok(futureButton, 'future day button not rendered')
+      assert.equal(futureButton.disabled, true)
 
-    await act(async () => futureButton.click())
-    assert.deepEqual(calls, [])
-  })
+      await act(async () => futureButton.click())
+      assert.deepEqual(calls, [])
+    }
+  )
 })
 
 describe('DatePicker optional props', () => {

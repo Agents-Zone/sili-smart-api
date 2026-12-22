@@ -212,6 +212,7 @@ export const WebPreviewBody = ({
     <div className='flex-1'>
       <iframe
         className={cn('size-full', className)}
+        // eslint-disable-next-line react/iframe-missing-sandbox -- 预览需要脚本与同源访问，此组合不提供隔离，仅用于可信内容
         sandbox='allow-scripts allow-same-origin allow-forms allow-popups allow-presentation'
         src={(src ?? url) || undefined}
         title={t('Preview')}
@@ -280,6 +281,7 @@ export const WebPreviewConsole = ({
                   log.level === 'warn' && 'text-warning',
                   log.level === 'log' && 'text-foreground'
                 )}
+                // eslint-disable-next-line react/no-array-index-key -- 只追加的日志列表，已有项下标不变
                 key={`${log.timestamp.getTime()}-${index}`}
               >
                 <span className='text-muted-foreground'>

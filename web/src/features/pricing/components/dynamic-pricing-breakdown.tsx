@@ -268,6 +268,7 @@ export function DynamicPricingBreakdown({
                 tier.label === matchedTierLabel
               return (
                 <div
+                  // eslint-disable-next-line react/no-array-index-key -- 阶梯没有稳定 id，与桌面表格按行标识的做法一致
                   key={`tier-mobile-${i}`}
                   className={cn(
                     'rounded-md border p-2',
@@ -427,6 +428,7 @@ export function DynamicPricingBreakdown({
           <ul className='space-y-1.5'>
             {ruleGroups.map((group, gi) => (
               <li
+                // eslint-disable-next-line react/no-array-index-key -- 规则组没有稳定 id
                 key={`group-${gi}`}
                 className='bg-muted/50 flex items-center justify-between gap-3 rounded-md px-3 py-2'
               >

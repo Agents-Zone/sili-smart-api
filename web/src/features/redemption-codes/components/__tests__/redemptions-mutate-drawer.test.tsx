@@ -199,6 +199,11 @@ async function waitForCondition(
     })
     const timeoutId = setTimeout(() => {
       observer.disconnect()
+      // 监听回调可能排在超时之后，超时那一刻条件已满足同样算通过
+      if (condition()) {
+        resolve()
+        return
+      }
       reject(new Error(`${failureMessage}: ${document.body.textContent}`))
     }, 1500)
 

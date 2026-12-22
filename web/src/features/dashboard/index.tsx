@@ -46,12 +46,12 @@ import {
   getSavedGranularity,
   saveChartPreferences,
 } from './lib'
+import { isSectionAdminOnly } from './lib/section-access'
 import {
   type DashboardSectionId,
   DASHBOARD_DEFAULT_SECTION,
   DASHBOARD_SECTION_IDS,
 } from './section-registry'
-import { isSectionAdminOnly } from './lib/section-access'
 import type {
   DashboardChartPreferences,
   DashboardFilters,
@@ -267,7 +267,8 @@ export function Dashboard() {
   const visibleSections = useMemo(
     () =>
       DASHBOARD_SECTION_IDS.filter(
-        (section) => section !== 'overview' && (!isSectionAdminOnly(section) || isAdmin)
+        (section) =>
+          section !== 'overview' && (!isSectionAdminOnly(section) || isAdmin)
       ),
     [isAdmin]
   )

@@ -228,6 +228,7 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
             return (
               <button
                 key={item.id}
+                type='button'
                 onClick={() => handleSelect(index)}
                 className={cn(
                   'relative -mb-px flex items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-[11px] font-medium tracking-wide transition-colors sm:px-3 sm:text-xs',
@@ -343,6 +344,7 @@ function RequestBlock(props: { demo: ApiDemoConfig; transitioning: boolean }) {
           <Flag>-d</Flag> <StringText>&apos;{'{'}</StringText>
         </CodeLine>
         {demo.request.map((line, i) => (
+          // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
           <CodeLine key={i} indent={4}>
             {renderJsonLine(line)}
           </CodeLine>
@@ -373,6 +375,7 @@ function ResponseBlock(props: { demo: ApiDemoConfig; transitioning: boolean }) {
         )}
       >
         {demo.response.map((line, i) => (
+          // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
           <CodeLine key={i}>{renderResponseLine(line, demo)}</CodeLine>
         ))}
       </div>
@@ -409,31 +412,37 @@ function renderResponseLine(line: string, demo: ApiDemoConfig): ReactNode {
     const start = match.index ?? 0
     if (start > cursor) {
       segments.push(
+        // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
         <span key={`pre-${idx}`}>{tokenize(line.slice(cursor, start))}</span>
       )
     }
     const placeholder = match[0]
     if (placeholder === '<text>') {
       segments.push(
+        // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
         <Accent key={`ph-${idx}`} accent={demo.accent}>
           {`"${truncateResponse(demo)}"`}
         </Accent>
       )
     } else if (placeholder === '<tokens>') {
+      // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
       segments.push(<NumberText key={`ph-${idx}`}>{demo.tokens}</NumberText>)
     } else if (placeholder === '<in>') {
       segments.push(
+        // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
         <NumberText key={`ph-${idx}`}>
           {Math.floor(demo.tokens * 0.4)}
         </NumberText>
       )
     } else if (placeholder === '<out>') {
       segments.push(
+        // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
         <NumberText key={`ph-${idx}`}>
           {Math.ceil(demo.tokens * 0.6)}
         </NumberText>
       )
     } else {
+      // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
       segments.push(<Muted key={`ph-${idx}`}>{placeholder}</Muted>)
     }
     cursor = start + placeholder.length
@@ -466,6 +475,7 @@ function tokenize(input: string): ReactNode {
     const start = match.index ?? 0
     if (start > cursor) {
       segments.push(
+        // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
         <Muted key={`m-${idx}`}>{input.slice(cursor, start)}</Muted>
       )
     }
@@ -473,8 +483,10 @@ function tokenize(input: string): ReactNode {
     const after = input.slice(start + text.length).trimStart()
     const isKey = after.startsWith(':')
     if (isKey) {
+      // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
       segments.push(<Key key={`k-${idx}`}>{text}</Key>)
     } else {
+      // eslint-disable-next-line react/no-array-index-key -- 静态列表，不会增删或重排
       segments.push(<StringText key={`s-${idx}`}>{text}</StringText>)
     }
     cursor = start + text.length

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type Column } from '@tanstack/react-table'
+import type { Column } from '@tanstack/react-table'
 import { Check as CheckIcon, PlusCircle as PlusCircledIcon } from 'lucide-react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -52,6 +52,52 @@ type DataTableFacetedFilterProps<TData, TValue> = {
   }[]
   /** Enable single select mode (only one option can be selected at a time) */
   singleSelect?: boolean
+}
+
+interface FacetedFilterOptionIconProps {
+  iconNode?: React.ReactNode
+  icon?: React.ComponentType<{ className?: string }>
+}
+
+// Leading icon of an option row: a custom node takes precedence over an
+// icon component
+function FacetedFilterOptionIcon(props: FacetedFilterOptionIconProps) {
+  if (props.iconNode) {
+    return (
+      <span className='text-muted-foreground flex size-4 items-center justify-center'>
+        {props.iconNode}
+      </span>
+    )
+  }
+  if (props.icon) {
+    return <props.icon className='text-muted-foreground size-4' />
+  }
+  return null
+}
+
+interface FacetedFilterOptionCountProps {
+  count?: number
+  facetCount: number | undefined
+}
+
+// Trailing count of an option row: an explicit count takes precedence over
+// the column facet count
+function FacetedFilterOptionCount(props: FacetedFilterOptionCountProps) {
+  if (typeof props.count === 'number') {
+    return (
+      <span className='text-muted-foreground ms-auto flex h-4 min-w-4 items-center justify-center font-mono text-xs'>
+        {props.count}
+      </span>
+    )
+  }
+  if (props.facetCount) {
+    return (
+      <span className='ms-auto flex h-4 w-4 items-center justify-center font-mono text-xs'>
+        {props.facetCount}
+      </span>
+    )
+  }
+  return null
 }
 
 function DataTableFacetedFilterInner<TData, TValue>({
@@ -143,28 +189,20 @@ function DataTableFacetedFilterInner<TData, TValue>({
                     >
                       <CheckIcon className={cn('text-background h-4 w-4')} />
                     </div>
-                    {option.iconNode ? (
-                      <span className='text-muted-foreground flex size-4 items-center justify-center'>
-                        {option.iconNode}
-                      </span>
-                    ) : option.icon ? (
-                      <option.icon className='text-muted-foreground size-4' />
-                    ) : null}
+                    <FacetedFilterOptionIcon
+                      icon={option.icon}
+                      iconNode={option.iconNode}
+                    />
                     <span
                       className='min-w-0 flex-1 truncate'
                       title={t(option.label)}
                     >
                       {t(option.label)}
                     </span>
-                    {typeof option.count === 'number' ? (
-                      <span className='text-muted-foreground ms-auto flex h-4 min-w-4 items-center justify-center font-mono text-xs'>
-                        {option.count}
-                      </span>
-                    ) : facets?.get(option.value) ? (
-                      <span className='ms-auto flex h-4 w-4 items-center justify-center font-mono text-xs'>
-                        {facets.get(option.value)}
-                      </span>
-                    ) : null}
+                    <FacetedFilterOptionCount
+                      count={option.count}
+                      facetCount={facets?.get(option.value)}
+                    />
                   </CommandItem>
                 )
               })}
@@ -209,5 +247,5 @@ function getNextSelectedValues(
     nextSelectedValues.add(optionValue)
   }
 
-  return Array.from(nextSelectedValues)
+  return [...nextSelectedValues]
 }

@@ -52,7 +52,8 @@ const { act } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { createInstance } = await import('i18next')
 const { I18nextProvider } = await import('react-i18next')
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+const { QueryClient, QueryClientProvider } =
+  await import('@tanstack/react-query')
 const { api } = await import('@/lib/api')
 const { BindingDetailsDialog } = await import('../binding-details-dialog')
 const originalAdapter = api.defaults.adapter
@@ -113,10 +114,7 @@ async function waitFor(condition: () => boolean, what: string) {
 }
 
 async function waitForText(text: string) {
-  await waitFor(
-    () => (document.body.textContent ?? '').includes(text),
-    text
-  )
+  await waitFor(() => (document.body.textContent ?? '').includes(text), text)
 }
 
 function queryClearButtons(): HTMLElement[] {
@@ -172,9 +170,7 @@ test(
           {
             channel_id: 1,
             channel_name: '主渠道',
-            tokens: [
-              { token_id: 3, token_name: '令牌', key_suffix: 'rule:3' },
-            ],
+            tokens: [{ token_id: 3, token_name: '令牌', key_suffix: 'rule:3' }],
           },
         ],
       },
@@ -425,10 +421,7 @@ test(
       confirmText.includes('Confirm clearing this binding'),
       '点击清除按钮应弹出确认弹窗'
     )
-    assert.ok(
-      confirmText.includes('gpt-4'),
-      '确认弹窗应展示目标绑定所属模型'
-    )
+    assert.ok(confirmText.includes('gpt-4'), '确认弹窗应展示目标绑定所属模型')
 
     await act(async () => findButtonByText('Continue').click())
     assert.deepEqual(
@@ -479,8 +472,7 @@ test(
         data: {
           success: true,
           data:
-            config.method === 'get' &&
-            url.includes('channel_affinity_bindings')
+            config.method === 'get' && url.includes('channel_affinity_bindings')
               ? bindingRows.both
               : undefined,
         },
@@ -504,11 +496,7 @@ test(
       false,
       '取消后确认弹窗应关闭'
     )
-    assert.equal(
-      queryClearButtons().length,
-      4,
-      '取消后绑定行应保持不变'
-    )
+    assert.equal(queryClearButtons().length, 4, '取消后绑定行应保持不变')
 
     await act(async () => root.unmount())
     host.remove()
@@ -595,8 +583,7 @@ test(
         data: {
           success: true,
           data:
-            config.method === 'get' &&
-            url.includes('channel_affinity_bindings')
+            config.method === 'get' && url.includes('channel_affinity_bindings')
               ? bindingRows.both
               : undefined,
         },
@@ -651,8 +638,7 @@ test(
         data: {
           success: true,
           data:
-            config.method === 'get' &&
-            url.includes('channel_affinity_bindings')
+            config.method === 'get' && url.includes('channel_affinity_bindings')
               ? bindingRows.both
               : undefined,
         },
@@ -689,63 +675,59 @@ test(
   }
 )
 
-test(
-  'disablesConfirmWhileDeletePending',
-  { concurrency: false },
-  async () => {
-    const original = api.defaults.adapter
-    const pending = deferred<unknown>()
-    let cleared = false
-    api.defaults.adapter = ((config) => {
-      const url = String(config.url ?? '')
-      if (
-        config.method === 'delete' &&
-        url.includes('channel_affinity_bindings')
-      ) {
-        return pending.promise
-      }
-      return Promise.resolve({
-        data: {
-          success: true,
-          data: cleared ? bindingRows.remaining : bindingRows.both,
-        },
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-        config,
-      })
-    }) as typeof api.defaults.adapter
-    const { host, root } = await render()
-
-    await waitFor(() => queryClearButtons().length === 4, 'binding rows')
-    await act(async () => queryClearButtons()[0].click())
-    await act(async () => findButtonByText('Continue').click())
-    // React Query 的 pending 状态经通知器批处理广播，等一个宏任务时间片
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    })
-    assert.equal(
-      findButtonByText('Continue').disabled,
-      true,
-      '清除进行中确认按钮应禁用，防重复提交'
-    )
-
-    cleared = true
-    pending.resolve({
-      data: { success: true, data: { deleted: 1 } },
+test('disablesConfirmWhileDeletePending', { concurrency: false }, async () => {
+  const original = api.defaults.adapter
+  const pending = deferred<unknown>()
+  let cleared = false
+  api.defaults.adapter = ((config) => {
+    const url = String(config.url ?? '')
+    if (
+      config.method === 'delete' &&
+      url.includes('channel_affinity_bindings')
+    ) {
+      return pending.promise
+    }
+    return Promise.resolve({
+      data: {
+        success: true,
+        data: cleared ? bindingRows.remaining : bindingRows.both,
+      },
       status: 200,
       statusText: 'OK',
       headers: {},
-      config: {},
-    } as never)
-    await act(async () => {
-      await pending.promise
-      await flushPromises()
+      config,
     })
-    await waitFor(() => queryClearButtons().length === 3, 'refreshed rows')
+  }) as typeof api.defaults.adapter
+  const { host, root } = await render()
 
-    await act(async () => root.unmount())
-    host.remove()
-    api.defaults.adapter = original
-  }
-)
+  await waitFor(() => queryClearButtons().length === 4, 'binding rows')
+  await act(async () => queryClearButtons()[0].click())
+  await act(async () => findButtonByText('Continue').click())
+  // React Query 的 pending 状态经通知器批处理广播，等一个宏任务时间片
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+  assert.equal(
+    findButtonByText('Continue').disabled,
+    true,
+    '清除进行中确认按钮应禁用，防重复提交'
+  )
+
+  cleared = true
+  pending.resolve({
+    data: { success: true, data: { deleted: 1 } },
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config: {},
+  } as never)
+  await act(async () => {
+    await pending.promise
+    await flushPromises()
+  })
+  await waitFor(() => queryClearButtons().length === 3, 'refreshed rows')
+
+  await act(async () => root.unmount())
+  host.remove()
+  api.defaults.adapter = original
+})

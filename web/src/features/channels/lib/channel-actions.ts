@@ -346,8 +346,7 @@ export async function handleTestChannel(
     if (response.success) {
       onTestComplete?.(true, responseTime)
     } else {
-      const errorMsg =
-        response.message || i18next.t(ERROR_MESSAGES.TEST_FAILED)
+      const errorMsg = response.message || i18next.t(ERROR_MESSAGES.TEST_FAILED)
       onTestComplete?.(false, responseTime, errorMsg, response.error_code)
     }
   } catch (_error: unknown) {

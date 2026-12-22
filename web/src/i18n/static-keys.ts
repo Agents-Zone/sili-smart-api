@@ -179,6 +179,11 @@ export const STATIC_I18N_KEYS = [
   'Enter quota in tokens',
   'Enter quota in {{currency}}',
 
+  // User management — quota adjust modes (labels passed to t via a lookup table)
+  'Add',
+  'Subtract',
+  'Override',
+
   // Setup wizard — steps
   'Database check',
   'Verify your database connection',

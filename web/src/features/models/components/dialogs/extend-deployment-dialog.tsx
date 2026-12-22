@@ -211,16 +211,18 @@ export function ExtendDeploymentDialog({
           <div className='space-y-1'>
             <div className='text-sm font-medium'>{t('Estimated cost')}</div>
             <div className='text-muted-foreground text-sm'>
-              {isLoadingPrice || isFetchingPrice ? (
+              {(isLoadingPrice || isFetchingPrice) && (
                 <span className='inline-flex items-center gap-2'>
                   <Loader2 className='h-4 w-4 animate-spin' />
                   {t('Calculating...')}
                 </span>
-              ) : priceParams ? (
-                priceSummary || t('Not available')
-              ) : (
-                t('Not available')
               )}
+              {!(isLoadingPrice || isFetchingPrice) &&
+                priceParams &&
+                (priceSummary || t('Not available'))}
+              {!(isLoadingPrice || isFetchingPrice) &&
+                !priceParams &&
+                t('Not available')}
             </div>
             {!priceParams ? (
               <div className='text-muted-foreground text-xs'>

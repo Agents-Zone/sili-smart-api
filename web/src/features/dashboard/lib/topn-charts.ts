@@ -7,7 +7,7 @@ published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even implied warranties of
+but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU Affero General Public License for more details.
 
@@ -18,14 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
 
-import type {
-  ProcessedTokenChartData,
-  ProcessedUserChartData,
-} from '../types'
-import { USER_COLORS } from './chart-colors'
 import { getCurrencyDisplay } from '@/lib/currency'
 import { formatTokensInM } from '@/lib/format'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
+
+import type { ProcessedTokenChartData, ProcessedUserChartData } from '../types'
+import { USER_COLORS } from './chart-colors'
 
 type TFn = TFunction | ((key: string) => string)
 
@@ -156,21 +154,17 @@ export function buildTopNChartSpecs(
     }
   })
 
-  const labelOf = (id: string): string =>
-    labelById.get(id) ?? id
+  const labelOf = (id: string): string => labelById.get(id) ?? id
 
   const rankValues = sorted.slice(0, limit).map(([id, value]) => ({
     [seriesField]: labelOf(id),
     value,
   }))
 
-  const colorMap = topIds.reduce<Record<string, string>>(
-    (acc, id, i) => {
-      acc[labelOf(id)] = USER_COLORS[i % USER_COLORS.length]
-      return acc
-    },
-    {}
-  )
+  const colorMap = topIds.reduce<Record<string, string>>((acc, id, i) => {
+    acc[labelOf(id)] = USER_COLORS[i % USER_COLORS.length]
+    return acc
+  }, {})
 
   const timeSeriesMap = new Map<string, Map<string, number>>()
   const allTimePoints = new Set<string>()
@@ -254,8 +248,7 @@ export function buildTopNChartSpecs(
           ) => {
             for (let i = 0; i < array.length; i++) {
               const value = array[i].datum?.value
-              const raw =
-                value === undefined ? array[i].value : Number(value)
+              const raw = value === undefined ? array[i].value : Number(value)
               array[i].value = formatVal(Number(raw) || 0)
             }
             return array

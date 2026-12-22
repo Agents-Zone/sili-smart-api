@@ -50,6 +50,13 @@ function formatCompactThroughput(tps: number): string {
   return `${formatCompactNumber(tps)}t`
 }
 
+function successRateBarClass(index: number, rate: number | null): string {
+  if (rate == null) {
+    return index === 0 ? 'bg-muted-foreground/10' : 'bg-muted-foreground/15'
+  }
+  return getSuccessRateDotClass(rate)
+}
+
 export const ModelPerfBadge = memo(function ModelPerfBadge(
   props: ModelPerfBadgeProps
 ) {
@@ -104,17 +111,14 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
         <div className='flex h-4 items-center justify-end gap-0.5'>
           {statusBars.map((rate, index) => (
             <span
+              // eslint-disable-next-line react/no-array-index-key -- 按位置生成的固定数量占位
               key={`${index}-${rate ?? 'empty'}`}
               className={cn(
                 'w-1 rounded-full',
                 index === 0 && 'h-2',
                 index === 1 && 'h-2.5',
                 index === 2 && 'h-3',
-                rate == null
-                  ? index === 0
-                    ? 'bg-muted-foreground/10'
-                    : 'bg-muted-foreground/15'
-                  : getSuccessRateDotClass(rate)
+                successRateBarClass(index, rate)
               )}
             />
           ))}

@@ -154,6 +154,7 @@ function ChatRouteComponent() {
   }
 
   return (
+    // eslint-disable-next-line react/iframe-missing-sandbox -- 嵌入的是本站聊天页，需要脚本、表单与同源存储的完整能力
     <iframe
       src={iframeSrc}
       key={iframeSrc}

@@ -7,7 +7,7 @@ published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even implied warranty of
+but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU Affero General Public License for more details.
 
@@ -19,10 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import {
-  TIME_RANGE_BY_GRANULARITY,
-  TIME_RANGE_PRESETS,
-} from '../../constants'
+import { TIME_RANGE_BY_GRANULARITY, TIME_RANGE_PRESETS } from '../../constants'
 import { getDefaultDays } from '../filters'
 
 // Guards the granularity→range coupling: switching granularity rewrites

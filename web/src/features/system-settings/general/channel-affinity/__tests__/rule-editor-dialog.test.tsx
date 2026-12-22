@@ -103,7 +103,9 @@ function buildRule(overrides: Record<string, unknown> = {}): AffinityRule {
 
 function queryWarningText(): string | null {
   const text = document.body.textContent ?? ''
-  return text.includes(EXCLUSIVE_BIND_WARNING_KEY) ? EXCLUSIVE_BIND_WARNING_KEY : null
+  return text.includes(EXCLUSIVE_BIND_WARNING_KEY)
+    ? EXCLUSIVE_BIND_WARNING_KEY
+    : null
 }
 
 function getExclusiveBindSwitch(): HTMLElement {
@@ -262,8 +264,7 @@ describe('rule editor dialog exclusive bind switch', () => {
 
     assert.equal(rendered.savedRules.length, 1)
     assert.equal(
-      (rendered.savedRules[0] as { exclusive_bind?: boolean })
-        .exclusive_bind,
+      (rendered.savedRules[0] as { exclusive_bind?: boolean }).exclusive_bind,
       true
     )
 
@@ -279,8 +280,7 @@ describe('rule editor dialog exclusive bind switch', () => {
 
     assert.equal(rendered.savedRules.length, 1)
     assert.equal(
-      (rendered.savedRules[0] as { exclusive_bind?: boolean })
-        .exclusive_bind,
+      (rendered.savedRules[0] as { exclusive_bind?: boolean }).exclusive_bind,
       false
     )
 

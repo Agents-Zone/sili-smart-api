@@ -44,6 +44,59 @@ type AuthPromptTarget = {
   href: string
 }
 
+interface HeaderBrandMarkProps {
+  loading: boolean
+  customLogo: React.ReactNode
+  systemLogo: string
+  logoLoaded: boolean
+}
+
+// Logo mark beside the site name: skeleton while the system config loads,
+// then the caller-provided logo, falling back to the system logo
+function HeaderBrandMark(props: HeaderBrandMarkProps) {
+  if (props.loading) {
+    return <Skeleton className='size-full rounded-lg' />
+  }
+  if (props.customLogo) {
+    return props.customLogo
+  }
+  return (
+    <HeaderLogo
+      src={props.systemLogo}
+      loading={props.loading}
+      logoLoaded={props.logoLoaded}
+      className='size-full rounded-lg object-contain'
+    />
+  )
+}
+
+interface HeaderAuthActionProps {
+  loading: boolean
+  isAuthenticated: boolean
+}
+
+// Auth control at the end of the desktop nav: skeleton while loading, then
+// the profile dropdown for signed-in users or a sign-in button
+function HeaderAuthAction(props: HeaderAuthActionProps) {
+  const { t } = useTranslation()
+
+  if (props.loading) {
+    return <Skeleton className='h-8 w-20 rounded-lg' />
+  }
+  if (props.isAuthenticated) {
+    return <ProfileDropdown />
+  }
+  return (
+    <Button
+      size='sm'
+      className='h-8 rounded-lg px-3.5 text-xs font-medium'
+      render={<Link to='/sign-in' />}
+    >
+      {t('Sign in')}
+    </Button>
+  )
+}
+
 export interface PublicHeaderProps {
   navLinks?: TopNavLink[]
   mobileLinks?: TopNavLink[]
@@ -196,18 +249,12 @@ export function PublicHeader(props: PublicHeaderProps) {
               className='group flex shrink-0 items-center gap-2.5'
             >
               <div className='flex size-7 shrink-0 items-center justify-center transition-all duration-300 group-hover:scale-105'>
-                {loading ? (
-                  <Skeleton className='size-full rounded-lg' />
-                ) : customLogo ? (
-                  customLogo
-                ) : (
-                  <HeaderLogo
-                    src={systemLogo}
-                    loading={loading}
-                    logoLoaded={logoLoaded}
-                    className='size-full rounded-lg object-contain'
-                  />
-                )}
+                <HeaderBrandMark
+                  customLogo={customLogo}
+                  loading={loading}
+                  logoLoaded={logoLoaded}
+                  systemLogo={systemLogo}
+                />
               </div>
               <span className='text-sm font-semibold tracking-tight'>
                 {loading ? <Skeleton className='h-4 w-16' /> : displaySiteName}
@@ -216,12 +263,12 @@ export function PublicHeader(props: PublicHeaderProps) {
 
             {/* Desktop nav */}
             <div className='hidden items-center gap-0.5 sm:flex'>
-              {links.map((link, i) => {
+              {links.map((link) => {
                 const isActive = pathname === link.href
                 if (link.external) {
                   return (
                     <a
-                      key={i}
+                      key={`${link.title}-${link.href}`}
                       href={link.href}
                       target='_blank'
                       rel='noopener noreferrer'
@@ -239,7 +286,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                 }
                 return (
                   <Link
-                    key={i}
+                    key={`${link.title}-${link.href}`}
                     to={link.href}
                     disabled={link.disabled}
                     onClick={(event) => handleNavLinkClick(event, link)}
@@ -280,19 +327,10 @@ export function PublicHeader(props: PublicHeaderProps) {
               {showAuthButtons && (
                 <>
                   <div className='bg-border/40 mx-1 h-4 w-px' />
-                  {loading ? (
-                    <Skeleton className='h-8 w-20 rounded-lg' />
-                  ) : isAuthenticated ? (
-                    <ProfileDropdown />
-                  ) : (
-                    <Button
-                      size='sm'
-                      className='h-8 rounded-lg px-3.5 text-xs font-medium'
-                      render={<Link to='/sign-in' />}
-                    >
-                      {t('Sign in')}
-                    </Button>
-                  )}
+                  <HeaderAuthAction
+                    isAuthenticated={isAuthenticated}
+                    loading={loading}
+                  />
                 </>
               )}
             </div>
@@ -364,7 +402,7 @@ export function PublicHeader(props: PublicHeaderProps) {
               if (link.external) {
                 return (
                   <a
-                    key={i}
+                    key={`${link.title}-${link.href}`}
                     href={link.href}
                     target='_blank'
                     rel='noopener noreferrer'
@@ -380,7 +418,7 @@ export function PublicHeader(props: PublicHeaderProps) {
               }
               return (
                 <Link
-                  key={i}
+                  key={`${link.title}-${link.href}`}
                   to={link.href}
                   disabled={link.disabled}
                   onClick={(event) => handleNavLinkClick(event, link, true)}

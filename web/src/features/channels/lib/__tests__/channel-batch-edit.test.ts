@@ -1,3 +1,21 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
@@ -48,51 +66,52 @@ describe('channelBatchEditSchema', () => {
   })
 
   test('rejects out-of-range values', () => {
-    const cases: Array<{ values: ChannelBatchEditFormValues; issue: string }> = [
-      {
-        values: { weight: '-1' },
-        issue: 'Weight must be between 0 and 4294967295',
-      },
-      {
-        values: { weight: '4294967296' },
-        issue: 'Weight must be between 0 and 4294967295',
-      },
-      {
-        values: { weight: '1.5' },
-        issue: 'Weight must be between 0 and 4294967295',
-      },
-      {
-        values: { group: 'a'.repeat(65) },
-        issue: 'Group must be less than 64 characters',
-      },
-      { values: { group: 'a,,b' }, issue: 'Group format error' },
-      {
-        values: { tag: 'a'.repeat(192) },
-        issue: 'Tag must be less than 191 characters',
-      },
-      {
-        values: { remark: 'a'.repeat(256) },
-        issue: 'Remark must be less than 255 characters',
-      },
-      {
-        values: { test_model: 'a'.repeat(256) },
-        issue: 'Test model must be less than 255 characters',
-      },
-      {
-        values: { models: 'a'.repeat(256) },
-        issue: 'Model name must be less than 255 characters',
-      },
-      { values: { models: 'a,,b' }, issue: 'Model list format error' },
-      {
-        values: { model_mapping: '[1,2]' },
-        issue: 'Model mapping must be a valid JSON object',
-      },
-      {
-        values: { model_mapping: '  ' },
-        issue:
-          'Model mapping cannot be empty here. Clear it in single-channel edit instead.',
-      },
-    ]
+    const cases: Array<{ values: ChannelBatchEditFormValues; issue: string }> =
+      [
+        {
+          values: { weight: '-1' },
+          issue: 'Weight must be between 0 and 4294967295',
+        },
+        {
+          values: { weight: '4294967296' },
+          issue: 'Weight must be between 0 and 4294967295',
+        },
+        {
+          values: { weight: '1.5' },
+          issue: 'Weight must be between 0 and 4294967295',
+        },
+        {
+          values: { group: 'a'.repeat(65) },
+          issue: 'Group must be less than 64 characters',
+        },
+        { values: { group: 'a,,b' }, issue: 'Group format error' },
+        {
+          values: { tag: 'a'.repeat(192) },
+          issue: 'Tag must be less than 191 characters',
+        },
+        {
+          values: { remark: 'a'.repeat(256) },
+          issue: 'Remark must be less than 255 characters',
+        },
+        {
+          values: { test_model: 'a'.repeat(256) },
+          issue: 'Test model must be less than 255 characters',
+        },
+        {
+          values: { models: 'a'.repeat(256) },
+          issue: 'Model name must be less than 255 characters',
+        },
+        { values: { models: 'a,,b' }, issue: 'Model list format error' },
+        {
+          values: { model_mapping: '[1,2]' },
+          issue: 'Model mapping must be a valid JSON object',
+        },
+        {
+          values: { model_mapping: '  ' },
+          issue:
+            'Model mapping cannot be empty here. Clear it in single-channel edit instead.',
+        },
+      ]
 
     for (const { values, issue } of cases) {
       assert.equal(firstIssue(values), issue, JSON.stringify(values))
@@ -121,7 +140,11 @@ describe('channelBatchEditSchema', () => {
 
   test('rejects priorities beyond the safe integer range', () => {
     for (const priority of ['9007199254740992', '-9007199254740992']) {
-      assert.equal(firstIssue({ priority }), 'Priority is out of range', priority)
+      assert.equal(
+        firstIssue({ priority }),
+        'Priority is out of range',
+        priority
+      )
     }
     assert.equal(firstIssue({ priority: '9007199254740991' }), undefined)
   })
@@ -147,7 +170,11 @@ describe('channelBatchEditSchema', () => {
 
   test('rejects priorities that are not safe integers', () => {
     for (const priority of ['1.5', 'abc']) {
-      assert.equal(firstIssue({ priority }), 'Priority is out of range', priority)
+      assert.equal(
+        firstIssue({ priority }),
+        'Priority is out of range',
+        priority
+      )
     }
   })
 })

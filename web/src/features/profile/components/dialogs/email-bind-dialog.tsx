@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { TFunction } from 'i18next'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -38,6 +39,17 @@ interface EmailBindDialogProps {
   onOpenChange: (open: boolean) => void
   currentEmail?: string
   onSuccess: () => void
+}
+
+function getSendCodeButtonLabel(
+  isActive: boolean,
+  sendingCode: boolean,
+  secondsLeft: number,
+  t: TFunction
+): string {
+  if (isActive) return `${secondsLeft}s`
+  if (sendingCode) return t('Sending...')
+  return t('Send')
 }
 
 export function EmailBindDialog({
@@ -76,7 +88,7 @@ export function EmailBindDialog({
       } else {
         toast.error(response.message || t('Failed to send verification code'))
       }
-    } catch (_error) {
+    } catch {
       toast.error(t('Failed to send verification code'))
     } finally {
       setSendingCode(false)
@@ -104,7 +116,7 @@ export function EmailBindDialog({
       } else {
         toast.error(response.message || t('Failed to bind email'))
       }
-    } catch (_error) {
+    } catch {
       toast.error(t('Failed to bind email'))
     } finally {
       setLoading(false)
@@ -189,11 +201,7 @@ export function EmailBindDialog({
               onClick={handleSendCode}
               disabled={sendingCode || isActive || !email}
             >
-              {isActive
-                ? `${secondsLeft}s`
-                : sendingCode
-                  ? t('Sending...')
-                  : t('Send')}
+              {getSendCodeButtonLabel(isActive, sendingCode, secondsLeft, t)}
             </Button>
           </div>
         </div>
