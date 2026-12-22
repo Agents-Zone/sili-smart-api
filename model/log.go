@@ -338,6 +338,10 @@ type RecordConsumeLogParams struct {
 	IsStream         bool                   `json:"is_stream"`
 	Group            string                 `json:"group"`
 	Other            map[string]interface{} `json:"other"`
+	// CacheTokens 为缓存读写 token 合计，只计入看板 cache_tokens
+	CacheTokens int `json:"cache_tokens,omitempty"`
+	// PromptExcludesCache 表示 PromptTokens 未包含 CacheTokens（anthropic 语义），看板 token_used 据此补齐
+	PromptExcludesCache bool `json:"prompt_excludes_cache,omitempty"`
 }
 
 func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) {
@@ -388,17 +392,28 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 		logger.LogError(c, "failed to record log: "+err.Error())
 	}
 	if common.DataExportEnabled {
+		// 看板统计口径：token_used 为全部实际 token，cache_tokens 为其中的缓存读写 token。
+		// 上游的缓存读写计数可能重叠，缓存占比不得越过 100%。
+		tokenUsed := params.PromptTokens + params.CompletionTokens
+		cacheTokens := params.CacheTokens
+		if params.PromptExcludesCache {
+			tokenUsed += cacheTokens
+		}
+		if cacheTokens > tokenUsed {
+			cacheTokens = tokenUsed
+		}
 		LogQuotaData(QuotaDataLogParams{
-			UserID:    userId,
-			Username:  username,
-			ModelName: params.ModelName,
-			Quota:     params.Quota,
-			CreatedAt: createdAt,
-			TokenUsed: params.PromptTokens + params.CompletionTokens,
-			UseGroup:  params.Group,
-			TokenID:   params.TokenId,
-			ChannelID: params.ChannelId,
-			NodeName:  common.NodeName,
+			UserID:      userId,
+			Username:    username,
+			ModelName:   params.ModelName,
+			Quota:       params.Quota,
+			CreatedAt:   createdAt,
+			TokenUsed:   tokenUsed,
+			CacheTokens: cacheTokens,
+			UseGroup:    params.Group,
+			TokenID:     params.TokenId,
+			ChannelID:   params.ChannelId,
+			NodeName:    common.NodeName,
 		})
 	}
 }

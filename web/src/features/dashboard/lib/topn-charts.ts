@@ -35,11 +35,39 @@ export interface TopNRecord {
   label: string
   createdAt: number
   value: number
+  // value 中来自提示词缓存的 token 数；提供时排行柱按缓存/非缓存堆叠
+  cacheValue?: number
 }
 
 export interface TopNSeries {
   id: string
   label: string
+}
+
+// 排行柱按缓存/非缓存堆叠时的两段图例文案
+export interface CacheSplit {
+  cachedLabel: string
+  uncachedLabel: string
+}
+
+// 区分缓存段与非缓存段的数据字段
+const CACHE_SEGMENT_FIELD = 'Kind'
+
+type ChartDatum = Record<string, unknown>
+
+type TooltipItem = {
+  key: string
+  value: string | number
+  datum?: ChartDatum
+}
+
+// 堆叠排行图中的一个数据段：某系列的缓存段或非缓存段
+interface CacheSplitDatum {
+  value: number
+  // 所属系列的全部用量与缓存占比，供柱末标签与悬浮提示读取
+  total: number
+  cacheShare: number
+  [key: string]: unknown
 }
 
 interface TopNChartOptions {
@@ -57,6 +85,8 @@ interface TopNChartOptions {
   timePoints?: readonly string[]
   // Metric display formatting shared by labels, axes, tooltips and totals.
   formatValue: (raw: number) => string
+  // 排行柱按缓存/非缓存堆叠；未提供时每个系列一根单色柱
+  cacheSplit?: CacheSplit
 }
 
 export function renderQuotaCompat(rawQuota: number, digits = 4): string {
@@ -204,61 +234,71 @@ export function buildTopNChartSpecs(
 
   return {
     rankBarCount: rankValues.length,
-    rank: {
-      type: 'bar',
-      data: [{ id: `${options.dataIdPrefix}RankData`, values: rankValues }],
-      xField: 'value',
-      yField: seriesField,
-      seriesField,
-      direction: 'horizontal',
-      title: {
-        visible: true,
-        text: tt(options.rankTitleKey),
-        subtext: totalSubtext,
-      },
-      legends: { visible: false },
-      bar: {
-        state: { hover: { stroke: '#000', lineWidth: 1 } },
-      },
-      label: {
-        visible: true,
-        position: 'outside',
-        formatMethod: (value: number) => formatVal(value),
-        style: { fontSize: 11 },
-      },
-      axes: [
-        { orient: 'left', type: 'band' },
-        { orient: 'bottom', type: 'linear', visible: false },
-      ],
-      tooltip: {
-        mark: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.[seriesField],
-              value: (datum: Record<string, unknown>) =>
-                formatVal(Number(datum?.value) || 0),
-            },
-          ],
-          updateContent: (
-            array: Array<{
-              key: string
-              value: string | number
-              datum?: Record<string, unknown>
-            }>
-          ) => {
-            for (let i = 0; i < array.length; i++) {
-              const value = array[i].datum?.value
-              const raw = value === undefined ? array[i].value : Number(value)
-              array[i].value = formatVal(Number(raw) || 0)
-            }
-            return array
+    rank: options.cacheSplit
+      ? buildCacheSplitRank(
+          sorted.slice(0, limit),
+          records,
+          options,
+          options.cacheSplit,
+          labelOf,
+          totalSubtext
+        )
+      : {
+          type: 'bar',
+          data: [{ id: `${options.dataIdPrefix}RankData`, values: rankValues }],
+          xField: 'value',
+          yField: seriesField,
+          seriesField,
+          direction: 'horizontal',
+          title: {
+            visible: true,
+            text: tt(options.rankTitleKey),
+            subtext: totalSubtext,
           },
+          legends: { visible: false },
+          bar: {
+            state: { hover: { stroke: '#000', lineWidth: 1 } },
+          },
+          label: {
+            visible: true,
+            position: 'outside',
+            formatMethod: (value: number) => formatVal(value),
+            style: { fontSize: 11 },
+          },
+          axes: [
+            { orient: 'left', type: 'band' },
+            { orient: 'bottom', type: 'linear', visible: false },
+          ],
+          tooltip: {
+            mark: {
+              content: [
+                {
+                  key: (datum: Record<string, unknown>) => datum?.[seriesField],
+                  value: (datum: Record<string, unknown>) =>
+                    formatVal(Number(datum?.value) || 0),
+                },
+              ],
+              updateContent: (
+                array: Array<{
+                  key: string
+                  value: string | number
+                  datum?: Record<string, unknown>
+                }>
+              ) => {
+                for (let i = 0; i < array.length; i++) {
+                  const value = array[i].datum?.value
+                  const raw =
+                    value === undefined ? array[i].value : Number(value)
+                  array[i].value = formatVal(Number(raw) || 0)
+                }
+                return array
+              },
+            },
+          },
+          color: { specified: colorMap },
+          background: { fill: 'transparent' },
+          animation: true,
         },
-      },
-      color: { specified: colorMap },
-      background: { fill: 'transparent' },
-      animation: true,
-    },
     trend: {
       type: 'area',
       data: [{ id: `${options.dataIdPrefix}TrendData`, values: trendValues }],
@@ -343,6 +383,143 @@ export function buildTopNChartSpecs(
   }
 }
 
+// 每个系列一根堆叠柱：柱长为全部用量，分为非缓存与缓存两段，
+// 柱末标签显示全部用量与缓存占比
+function buildCacheSplitRank(
+  ranked: [string, number][],
+  records: TopNRecord[],
+  options: TopNChartOptions,
+  cacheSplit: CacheSplit,
+  labelOf: (id: string) => string,
+  totalSubtext: string
+): Record<string, unknown> {
+  const tt = options.t
+  const seriesField = options.seriesField
+  const formatVal = options.formatValue
+  const { cachedLabel, uncachedLabel } = cacheSplit
+
+  const cachedById = new Map<string, number>()
+  records.forEach((record) => {
+    if (!record.cacheValue) return
+    cachedById.set(
+      record.seriesId,
+      (cachedById.get(record.seriesId) || 0) + record.cacheValue
+    )
+  })
+
+  const values = ranked.flatMap(([id, total]) => {
+    const cached = Math.min(Math.max(cachedById.get(id) || 0, 0), total)
+    const shared = {
+      [seriesField]: labelOf(id),
+      total,
+      cacheShare: total > 0 ? cached / total : 0,
+    }
+    return [
+      {
+        ...shared,
+        [CACHE_SEGMENT_FIELD]: uncachedLabel,
+        value: total - cached,
+      },
+      { ...shared, [CACHE_SEGMENT_FIELD]: cachedLabel, value: cached },
+    ]
+  })
+
+  return {
+    type: 'bar',
+    data: [{ id: `${options.dataIdPrefix}RankData`, values }],
+    xField: 'value',
+    yField: seriesField,
+    seriesField: CACHE_SEGMENT_FIELD,
+    stack: true,
+    direction: 'horizontal',
+    title: {
+      visible: true,
+      text: tt(options.rankTitleKey),
+      subtext: totalSubtext,
+    },
+    // 图例仅用于说明两段含义，点击不隐藏任何一段
+    legends: {
+      visible: true,
+      orient: 'top',
+      position: 'end',
+      filter: false,
+    },
+    bar: {
+      state: { hover: { stroke: '#000', lineWidth: 1 } },
+    },
+    label: {
+      visible: true,
+      position: 'outside',
+      // 每段都会生成标签；缓存段位于堆叠外侧，只保留它的标签，
+      // 标签正好落在整根柱的末端。一项都识别不出时保留全部，避免标签消失
+      dataFilter: (items: { data?: CacheSplitDatum }[]) => {
+        const cached = items.filter(
+          (item) => item.data?.[CACHE_SEGMENT_FIELD] === cachedLabel
+        )
+        return cached.length > 0 ? cached : items
+      },
+      formatMethod: (_text: string, datum: CacheSplitDatum) =>
+        `${formatVal(datum.total)} · ${Math.round(datum.cacheShare * 100)}%`,
+      style: { fontSize: 11 },
+    },
+    axes: [
+      { orient: 'left', type: 'band' },
+      // 上限留出余量，最长的柱也能把标签留在柱外
+      {
+        orient: 'bottom',
+        type: 'linear',
+        visible: false,
+        expand: { max: 0.22 },
+      },
+    ],
+    tooltip: {
+      mark: {
+        content: [
+          {
+            key: (datum: ChartDatum) =>
+              `${datum?.[seriesField]} · ${datum?.[CACHE_SEGMENT_FIELD]}`,
+            value: (datum: ChartDatum) => formatVal(Number(datum?.value) || 0),
+          },
+        ],
+      },
+      dimension: {
+        content: [
+          {
+            key: (datum: ChartDatum) =>
+              String(datum?.[CACHE_SEGMENT_FIELD] ?? ''),
+            value: (datum: ChartDatum) => Number(datum?.value) || 0,
+          },
+        ],
+        updateContent: (array: TooltipItem[]) => {
+          let total = 0
+          let cached = 0
+          for (const item of array) {
+            const raw = Number(item.value) || 0
+            total += raw
+            if (item.key === cachedLabel) cached = raw
+            item.value = formatVal(raw)
+          }
+          const share = total > 0 ? cached / total : 0
+          array.unshift(
+            { key: tt('Total:'), value: formatVal(total) },
+            {
+              key: tt('Cache share'),
+              value: `${Math.round(share * 100)}%`,
+            }
+          )
+          return array
+        },
+      },
+    },
+    color: {
+      domain: [uncachedLabel, cachedLabel],
+      range: [USER_COLORS[0], USER_COLORS[1]],
+    },
+    background: { fill: 'transparent' },
+    animation: true,
+  }
+}
+
 // Kept for the exported signatures used by index.ts; the specs themselves
 // come from the shared core above.
 export function buildUserChartSpecs(
@@ -379,7 +556,8 @@ export function buildTokenChartSpecs(
   t: TFn,
   limit: number,
   rangeLabel?: string,
-  timePoints?: readonly string[]
+  timePoints?: readonly string[],
+  cacheSplit?: CacheSplit
 ): ProcessedTokenChartData {
   const { rank, trend, rankBarCount } = buildTopNChartSpecs(
     records,
@@ -393,6 +571,7 @@ export function buildTokenChartSpecs(
       t,
       rangeLabel,
       timePoints,
+      cacheSplit,
       formatValue: formatTokensInM,
     }
   )

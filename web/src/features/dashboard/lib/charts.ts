@@ -744,11 +744,17 @@ export function processTokenChartData(
       tokenId: item.token_id,
       label: resolveTokenLabel(item, tt),
     }
+    const tokenUsed = Number(item.token_used) || 0
     return {
       seriesId: String(item.token_id),
       label: series.label,
       createdAt: Number(item.created_at),
-      value: Number(item.token_used) || 0,
+      value: tokenUsed,
+      // 缓存不得超过柱长，升级前写入或旧版后端的数据按全部非缓存展示
+      cacheValue: Math.min(
+        Math.max(Number(item.cache_tokens) || 0, 0),
+        tokenUsed
+      ),
     }
   })
   return buildTokenChartSpecs(
@@ -757,6 +763,7 @@ export function processTokenChartData(
     tt,
     limit,
     rangeLabel,
-    timePoints
+    timePoints,
+    { cachedLabel: tt('Cached'), uncachedLabel: tt('Non-cached') }
   )
 }

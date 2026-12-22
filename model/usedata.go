@@ -21,21 +21,24 @@ type QuotaData struct {
 	ChannelID int    `json:"channel_id" gorm:"index;default:0"`
 	NodeName  string `json:"node_name" gorm:"index;size:64;default:''"`
 	TokenUsed int    `json:"token_used" gorm:"default:0"`
-	Count     int    `json:"count" gorm:"default:0"`
-	Quota     int    `json:"quota" gorm:"default:0"`
+	// CacheTokens 为 TokenUsed 中的缓存读写 token
+	CacheTokens int `json:"cache_tokens" gorm:"default:0"`
+	Count       int `json:"count" gorm:"default:0"`
+	Quota       int `json:"quota" gorm:"default:0"`
 }
 
 type QuotaDataLogParams struct {
-	UserID    int
-	Username  string
-	ModelName string
-	Quota     int
-	CreatedAt int64
-	TokenUsed int
-	UseGroup  string
-	TokenID   int
-	ChannelID int
-	NodeName  string
+	UserID      int
+	Username    string
+	ModelName   string
+	Quota       int
+	CreatedAt   int64
+	TokenUsed   int
+	CacheTokens int
+	UseGroup    string
+	TokenID     int
+	ChannelID   int
+	NodeName    string
 }
 
 func UpdateQuotaData() {
@@ -65,11 +68,13 @@ func logQuotaDataCache(quotaData *QuotaData) {
 	count := quotaData.Count
 	quota := quotaData.Quota
 	tokenUsed := quotaData.TokenUsed
+	cacheTokens := quotaData.CacheTokens
 	cachedQuotaData, ok := CacheQuotaData[key]
 	if ok {
 		cachedQuotaData.Count += count
 		cachedQuotaData.Quota += quota
 		cachedQuotaData.TokenUsed += tokenUsed
+		cachedQuotaData.CacheTokens += cacheTokens
 		quotaData = cachedQuotaData
 	}
 	CacheQuotaData[key] = quotaData
@@ -79,17 +84,18 @@ func LogQuotaData(params QuotaDataLogParams) {
 	// 只精确到小时
 	createdAt := params.CreatedAt - (params.CreatedAt % 3600)
 	quotaData := &QuotaData{
-		UserID:    params.UserID,
-		Username:  params.Username,
-		ModelName: params.ModelName,
-		CreatedAt: createdAt,
-		UseGroup:  params.UseGroup,
-		TokenID:   params.TokenID,
-		ChannelID: params.ChannelID,
-		NodeName:  params.NodeName,
-		Count:     1,
-		Quota:     params.Quota,
-		TokenUsed: params.TokenUsed,
+		UserID:      params.UserID,
+		Username:    params.Username,
+		ModelName:   params.ModelName,
+		CreatedAt:   createdAt,
+		UseGroup:    params.UseGroup,
+		TokenID:     params.TokenID,
+		ChannelID:   params.ChannelID,
+		NodeName:    params.NodeName,
+		Count:       1,
+		Quota:       params.Quota,
+		TokenUsed:   params.TokenUsed,
+		CacheTokens: params.CacheTokens,
 	}
 
 	CacheQuotaDataLock.Lock()
@@ -129,9 +135,10 @@ func increaseQuotaData(quotaData *QuotaData) {
 		Where("user_id = ? and username = ? and model_name = ? and created_at = ? and use_group = ? and token_id = ? and channel_id = ? and node_name = ?",
 			quotaData.UserID, quotaData.Username, quotaData.ModelName, quotaData.CreatedAt, quotaData.UseGroup, quotaData.TokenID, quotaData.ChannelID, quotaData.NodeName).
 		Updates(map[string]interface{}{
-			"count":      gorm.Expr("count + ?", quotaData.Count),
-			"quota":      gorm.Expr("quota + ?", quotaData.Quota),
-			"token_used": gorm.Expr("token_used + ?", quotaData.TokenUsed),
+			"count":        gorm.Expr("count + ?", quotaData.Count),
+			"quota":        gorm.Expr("quota + ?", quotaData.Quota),
+			"token_used":   gorm.Expr("token_used + ?", quotaData.TokenUsed),
+			"cache_tokens": gorm.Expr("cache_tokens + ?", quotaData.CacheTokens),
 		}).Error
 	if err != nil {
 		common.SysLog(fmt.Sprintf("increaseQuotaData error: %s", err))
@@ -184,18 +191,19 @@ func GetAllQuotaDates(startTime int64, endTime int64, username string) (quotaDat
 
 // TokenQuotaData 按令牌维度的小时级聚合投影，名称关联查询后回填
 type TokenQuotaData struct {
-	TokenID   int    `json:"token_id"`
-	TokenName string `json:"token_name"`
-	CreatedAt int64  `json:"created_at"`
-	Count     int    `json:"count"`
-	Quota     int    `json:"quota"`
-	TokenUsed int    `json:"token_used"`
+	TokenID     int    `json:"token_id"`
+	TokenName   string `json:"token_name"`
+	CreatedAt   int64  `json:"created_at"`
+	Count       int    `json:"count"`
+	Quota       int    `json:"quota"`
+	TokenUsed   int    `json:"token_used"`
+	CacheTokens int    `json:"cache_tokens"`
 }
 
 func GetQuotaDataGroupByToken(startTime int64, endTime int64) ([]*TokenQuotaData, error) {
 	rows := make([]*TokenQuotaData, 0)
 	err := DB.Table("quota_data").
-		Select("token_id, created_at, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used").
+		Select("token_id, created_at, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_tokens) as cache_tokens").
 		Where("created_at >= ? and created_at <= ?", startTime, endTime).
 		Group("token_id, created_at").
 		Find(&rows).Error

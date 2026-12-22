@@ -265,6 +265,8 @@ export interface TokenQuotaDataItem {
   count?: number
   quota?: number
   token_used?: number
+  // token_used 中的缓存读写 token；升级前写入的记录与旧版后端不返回该字段
+  cache_tokens?: number
 }
 
 export interface ProcessedTokenChartData {

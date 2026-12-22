@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -139,28 +140,30 @@ func TestLogQuotaDataSplitsRowsByUseGroupTokenChannelAndNode(t *testing.T) {
 	CacheQuotaDataLock.Unlock()
 
 	LogQuotaData(QuotaDataLogParams{
-		UserID:    1,
-		Username:  "alice",
-		ModelName: "gpt-a",
-		CreatedAt: 3661,
-		UseGroup:  "vip",
-		TokenID:   11,
-		ChannelID: 1,
-		NodeName:  "node-a",
-		Quota:     100,
-		TokenUsed: 40,
+		UserID:      1,
+		Username:    "alice",
+		ModelName:   "gpt-a",
+		CreatedAt:   3661,
+		UseGroup:    "vip",
+		TokenID:     11,
+		ChannelID:   1,
+		NodeName:    "node-a",
+		Quota:       100,
+		TokenUsed:   40,
+		CacheTokens: 30,
 	})
 	LogQuotaData(QuotaDataLogParams{
-		UserID:    1,
-		Username:  "alice",
-		ModelName: "gpt-a",
-		CreatedAt: 3700,
-		UseGroup:  "vip",
-		TokenID:   11,
-		ChannelID: 1,
-		NodeName:  "node-a",
-		Quota:     50,
-		TokenUsed: 20,
+		UserID:      1,
+		Username:    "alice",
+		ModelName:   "gpt-a",
+		CreatedAt:   3700,
+		UseGroup:    "vip",
+		TokenID:     11,
+		ChannelID:   1,
+		NodeName:    "node-a",
+		Quota:       50,
+		TokenUsed:   20,
+		CacheTokens: 10,
 	})
 	LogQuotaData(QuotaDataLogParams{
 		UserID:    1,
@@ -188,6 +191,54 @@ func TestLogQuotaDataSplitsRowsByUseGroupTokenChannelAndNode(t *testing.T) {
 	require.Equal(t, 2, rows[0].Count)
 	require.Equal(t, 150, rows[0].Quota)
 	require.Equal(t, 60, rows[0].TokenUsed)
+	require.Equal(t, 40, rows[0].CacheTokens)
 	require.Equal(t, "default", rows[1].UseGroup)
 	require.Equal(t, 25, rows[1].Quota)
+	require.Equal(t, 0, rows[1].CacheTokens)
+}
+
+// 令牌统计依赖 cache_tokens 区分缓存与非缓存：落库遇到已有小时行时必须累加而不是跳过。
+func TestSaveQuotaDataCacheAddsCacheTokensToExistingRow(t *testing.T) {
+	truncateTables(t)
+	CacheQuotaDataLock.Lock()
+	CacheQuotaData = make(map[string]*QuotaData)
+	CacheQuotaDataLock.Unlock()
+
+	existing := QuotaData{
+		UserID:    1,
+		Username:  "alice",
+		ModelName: "gpt-a",
+		CreatedAt: 3600,
+		UseGroup:  "vip",
+		TokenID:   11,
+		ChannelID: 1,
+		NodeName:  "node-a",
+		Count:     1,
+		Quota:     100,
+		TokenUsed: 1000,
+	}
+	require.NoError(t, DB.Create(&existing).Error)
+
+	LogQuotaData(QuotaDataLogParams{
+		UserID:      1,
+		Username:    "alice",
+		ModelName:   "gpt-a",
+		CreatedAt:   3661,
+		UseGroup:    "vip",
+		TokenID:     11,
+		ChannelID:   1,
+		NodeName:    "node-a",
+		Quota:       290,
+		TokenUsed:   1100,
+		CacheTokens: 900,
+	})
+
+	SaveQuotaDataCache()
+
+	var row QuotaData
+	require.NoError(t, DB.Where("id = ?", existing.Id).First(&row).Error)
+	assert.Equal(t, 2, row.Count)
+	assert.Equal(t, 390, row.Quota)
+	assert.Equal(t, 2100, row.TokenUsed)
+	assert.Equal(t, 900, row.CacheTokens)
 }

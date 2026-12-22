@@ -45,6 +45,16 @@ describe('processUserChartData', () => {
     assert.equal(values[1].value, 200_000)
   })
 
+  test('rank bars stay single-series without the cache split', () => {
+    const { spec_user_rank } = processUserChartData(rows, 'day', t, 2)
+    const values = spec_user_rank.data[0].values
+
+    assert.equal(spec_user_rank.stack, undefined)
+    assert.equal(spec_user_rank.seriesField, 'User')
+    assert.equal(values.length, 2)
+    assert.deepEqual(Object.keys(values[0]).sort(), ['User', 'value'])
+  })
+
   test('subtext shows the top-N total as currency', () => {
     const { spec_user_rank } = processUserChartData(rows, 'day', t, 2)
     assert.match(spec_user_rank.title.subtext, /^Total: \$[\d.]+$/)

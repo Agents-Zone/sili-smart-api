@@ -19,6 +19,24 @@ func seedTokenQuotaData(t *testing.T, quotaData QuotaData) {
 	require.NoError(t, DB.Create(&quotaData).Error)
 }
 
+// legacyQuotaData 为加 cache_tokens 列之前的看板表结构，只用于构造升级前的历史数据。
+type legacyQuotaData struct {
+	Id        int
+	UserID    int
+	Username  string
+	ModelName string
+	CreatedAt int64
+	UseGroup  string
+	TokenID   int
+	ChannelID int
+	NodeName  string
+	TokenUsed int
+	Count     int
+	Quota     int
+}
+
+func (legacyQuotaData) TableName() string { return "quota_data" }
+
 func findTokenQuotaDataRow(t *testing.T, rows []*TokenQuotaData, tokenID int, createdAt int64) *TokenQuotaData {
 	t.Helper()
 	for _, row := range rows {
@@ -63,8 +81,8 @@ func TestGetQuotaDataGroupByTokenAggregatesByTokenAndHour(t *testing.T) {
 func TestGetQuotaDataGroupByTokenAggregatesSameHourRows(t *testing.T) {
 	resetTokenQuotaDataTables(t)
 
-	seedTokenQuotaData(t, QuotaData{TokenID: 11, CreatedAt: 1000, Count: 2, Quota: 100, TokenUsed: 40})
-	seedTokenQuotaData(t, QuotaData{TokenID: 11, CreatedAt: 1000, Count: 1, Quota: 50, TokenUsed: 20})
+	seedTokenQuotaData(t, QuotaData{TokenID: 11, CreatedAt: 1000, Count: 2, Quota: 100, TokenUsed: 140, CacheTokens: 40})
+	seedTokenQuotaData(t, QuotaData{TokenID: 11, CreatedAt: 1000, Count: 1, Quota: 50, TokenUsed: 120, CacheTokens: 20})
 
 	rows, err := GetQuotaDataGroupByToken(900, 2000)
 	require.NoError(t, err)
@@ -73,7 +91,8 @@ func TestGetQuotaDataGroupByTokenAggregatesSameHourRows(t *testing.T) {
 	row := findTokenQuotaDataRow(t, rows, 11, 1000)
 	assert.Equal(t, 3, row.Count)
 	assert.Equal(t, 150, row.Quota)
-	assert.Equal(t, 60, row.TokenUsed)
+	assert.Equal(t, 260, row.TokenUsed)
+	assert.Equal(t, 60, row.CacheTokens)
 }
 
 func TestGetQuotaDataGroupByTokenFillsTokenNameAndFallsBack(t *testing.T) {
@@ -138,4 +157,31 @@ func TestGetQuotaDataGroupByTokenSkipsNameLookupForZeroOnlyAndIncludesEndTime(t 
 	row := findTokenQuotaDataRow(t, rows, 0, 2000)
 	assert.Equal(t, "", row.TokenName)
 	assert.Equal(t, 40, row.Quota)
+}
+
+// 升级前写入的历史行没有 cache_tokens：加列后必须取默认值 0 而不是 NULL，
+// 否则 sum(cache_tokens) 的聚合结果无法扫描成整数。
+func TestMigrateQuotaDataDefaultsCacheTokensForHistoricalRows(t *testing.T) {
+	resetTokenQuotaDataTables(t)
+
+	// 升级前的表结构与数据：没有 cache_tokens 列。由 GORM 用旧结构建表，
+	// 保证建表语句是迁移器可解析的真实格式。
+	require.NoError(t, DB.Migrator().DropTable("quota_data"))
+	require.NoError(t, DB.AutoMigrate(&legacyQuotaData{}))
+	require.NoError(t, DB.Create(&legacyQuotaData{
+		UserID: 1, Username: "alice", ModelName: "gpt-a", CreatedAt: 3600,
+		UseGroup: "default", TokenID: 11, ChannelID: 1, TokenUsed: 1000, Count: 1, Quota: 500,
+	}).Error)
+
+	require.NoError(t, DB.AutoMigrate(&QuotaData{}))
+
+	var nulls int64
+	require.NoError(t, DB.Table("quota_data").Where("cache_tokens IS NULL").Count(&nulls).Error)
+	assert.EqualValues(t, 0, nulls, "历史行 cache_tokens 应取默认值")
+
+	rows, err := GetQuotaDataGroupByToken(0, 7200)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, 1000, rows[0].TokenUsed)
+	assert.Equal(t, 0, rows[0].CacheTokens)
 }

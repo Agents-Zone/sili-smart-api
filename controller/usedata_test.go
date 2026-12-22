@@ -8,17 +8,19 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // 局部响应结构体：经蛇形 JSON 键解码，校验响应字段名与 API 契约一致
 type tokenQuotaRow struct {
-	TokenID   int    `json:"token_id"`
-	TokenName string `json:"token_name"`
-	CreatedAt int64  `json:"created_at"`
-	Count     int    `json:"count"`
-	Quota     int    `json:"quota"`
-	TokenUsed int    `json:"token_used"`
+	TokenID     int    `json:"token_id"`
+	TokenName   string `json:"token_name"`
+	CreatedAt   int64  `json:"created_at"`
+	Count       int    `json:"count"`
+	Quota       int    `json:"quota"`
+	TokenUsed   int    `json:"token_used"`
+	CacheTokens int    `json:"cache_tokens"`
 }
 
 type tokenQuotaResponse struct {
@@ -58,7 +60,7 @@ func TestGetQuotaDatesByTokenReturnsAggregatedRows(t *testing.T) {
 	setupTokenQuotaControllerTestDB(t)
 	require.NoError(t, model.DB.Create(&model.Token{Id: 11, UserId: 1, Key: "sk-primary", Name: "primary"}).Error)
 	seedTokenQuotaData(t,
-		&model.QuotaData{TokenID: 11, CreatedAt: 1000, Count: 2, Quota: 100, TokenUsed: 40},
+		&model.QuotaData{TokenID: 11, CreatedAt: 1000, Count: 2, Quota: 100, TokenUsed: 140, CacheTokens: 40},
 		&model.QuotaData{TokenID: 0, CreatedAt: 1000, Count: 1, Quota: 30, TokenUsed: 10},
 	)
 
@@ -72,10 +74,14 @@ func TestGetQuotaDatesByTokenReturnsAggregatedRows(t *testing.T) {
 	}
 	require.Contains(t, byTokenID, 11)
 	require.Contains(t, byTokenID, 0)
-	require.Equal(t, "primary", byTokenID[11].TokenName)
-	require.Equal(t, 100, byTokenID[11].Quota)
-	require.Equal(t, "", byTokenID[0].TokenName)
-	require.Equal(t, 30, byTokenID[0].Quota)
+	assert.Equal(t, "primary", byTokenID[11].TokenName)
+	assert.Equal(t, 100, byTokenID[11].Quota)
+	assert.Equal(t, 140, byTokenID[11].TokenUsed)
+	// 缓存读写 token 随响应返回，供前端拆分缓存与非缓存
+	assert.Equal(t, 40, byTokenID[11].CacheTokens)
+	assert.Equal(t, "", byTokenID[0].TokenName)
+	assert.Equal(t, 30, byTokenID[0].Quota)
+	assert.Equal(t, 0, byTokenID[0].CacheTokens)
 }
 
 func TestGetQuotaDatesByTokenRejectsInvalidTimeParams(t *testing.T) {
