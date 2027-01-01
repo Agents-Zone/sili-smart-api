@@ -35,6 +35,19 @@ func stopOpenBlocks(state *convmeta.ClaudeConvertInfo) []*dto.ClaudeResponse {
 	}
 }
 
+// 已按 Claude 口径拆分的输入不再扣减缓存。优先使用当前口径，避免按原始来源误判。
+func promptIncludesCache(usage *dto.Usage) bool {
+	if usage.UsageSemantic != "" {
+		return usage.UsageSemantic != dto.BillingUsageSemanticAnthropic
+	}
+	if usage.UsageSource != "" {
+		return usage.UsageSource != dto.BillingUsageSourceClaudeMessages && usage.UsageSource != dto.BillingUsageSemanticAnthropic
+	}
+	// 旧版 Claude 转换结果只有分时段写入字段，没有口径标记。
+	return usage.PromptTokensDetails.CacheWriteTokens > 0 ||
+		(usage.ClaudeCacheCreation5mTokens == 0 && usage.ClaudeCacheCreation1hTokens == 0)
+}
+
 func buildClaudeUsageFromOpenAIUsage(oaiUsage *dto.Usage) *dto.ClaudeUsage {
 	if oaiUsage == nil {
 		return nil
@@ -58,22 +71,18 @@ func buildClaudeUsageFromOpenAIUsage(oaiUsage *dto.Usage) *dto.ClaudeUsage {
 		oaiUsage.ClaudeCacheCreation1hTokens,
 	)
 	cacheCreationTokens := oaiUsage.PromptTokensDetails.CacheCreationTokensTotal()
-	inputTokens := oaiUsage.PromptTokens
-	if oaiUsage.PromptTokensDetails.CacheWriteTokens > 0 {
-		// OpenAI native cache-write usage counts cached and cache-write tokens
-		// inside prompt_tokens, while Claude semantics reports input_tokens
-		// excluding both. Both counts are unadjusted prefixes and may overlap,
-		// so clamp a negative remainder at zero.
-		inputTokens = oaiUsage.PromptTokens - oaiUsage.PromptTokensDetails.CachedTokens - cacheCreationTokens
-		if inputTokens < 0 {
-			inputTokens = 0
-		}
+	cacheReadTokens := max(0, oaiUsage.PromptTokensDetails.CachedTokens)
+	inputTokens := max(0, oaiUsage.PromptTokens)
+	if promptIncludesCache(oaiUsage) {
+		// 只调整返回给 Claude 的输入量。上游读写计数可能重叠，逐项扣减并限制下界。
+		inputTokens = max(0, inputTokens-cacheReadTokens)
+		inputTokens = max(0, inputTokens-cacheCreationTokens)
 	}
 	usage := &dto.ClaudeUsage{
 		InputTokens:              inputTokens,
 		OutputTokens:             oaiUsage.CompletionTokens,
 		CacheCreationInputTokens: cacheCreationTokens,
-		CacheReadInputTokens:     oaiUsage.PromptTokensDetails.CachedTokens,
+		CacheReadInputTokens:     cacheReadTokens,
 		BillingUsage:             billingUsage,
 	}
 	if cacheCreation5m > 0 || cacheCreation1h > 0 {
