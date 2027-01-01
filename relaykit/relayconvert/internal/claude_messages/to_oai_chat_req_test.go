@@ -1,15 +1,23 @@
 package claudemessages
 
 import (
+	"context"
 	"testing"
 
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	relaymedia "github.com/QuantumNous/new-api/relaykit/relayconvert/internal/media"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestChatToolResultImages(t *testing.T) {
+	relaymedia.SetMediaResolver(relaymedia.MediaResolver{GetBase64Data: func(_ context.Context, src types.FileSource, _ ...string) (string, string, error) {
+		require.Equal(t, "https://example.org/2.png", src.GetRawData())
+		return "Z2hp", "image/png", nil
+	}})
+	t.Cleanup(func() { relaymedia.SetMediaResolver(relaymedia.MediaResolver{}) })
 	var req dto.ClaudeRequest
 	require.NoError(t, kitutil.UnmarshalJsonStr(`{"messages":[
       {"role":"assistant","content":[
@@ -51,7 +59,11 @@ func TestChatToolResultImages(t *testing.T) {
 			assert.Equal(t, "user", msgs[4].Role)
 			parts := msgs[4].ParseContent()
 			require.Len(t, parts, 7)
-			for i, url := range []string{"data:image/png;base64,YWJj", "https://example.org/2.png", "data:image/jpeg;base64,ZGVm"} {
+			remote := "https://example.org/2.png"
+			if model == "kimi-k3.2-flash" {
+				remote = "data:image/png;base64,Z2hp"
+			}
+			for i, url := range []string{"data:image/png;base64,YWJj", remote, "data:image/jpeg;base64,ZGVm"} {
 				label := parts[2*i]
 				assert.Equal(t, "text", label.Type)
 				assert.Contains(t, label.Text, []string{"call_a", "call_b", "call_b"}[i])

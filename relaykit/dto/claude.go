@@ -378,8 +378,9 @@ func splitClaudeToolResultImages(content any) (any, []*types.FileMeta) {
 			if data != "" {
 				mime, _ := source["media_type"].(string)
 				images = append(images, &types.FileMeta{
-					FileType: types.FileTypeImage,
-					Source:   types.NewFileSourceFromData(data, mime),
+					FromToolResult: true,
+					FileType:       types.FileTypeImage,
+					Source:         types.NewFileSourceFromData(data, mime),
 				})
 				continue
 			}

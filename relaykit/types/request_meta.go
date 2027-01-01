@@ -33,8 +33,9 @@ type TokenCountMeta struct {
 
 type FileMeta struct {
 	FileType
-	Source FileSource // 统一的文件来源（URL 或 base64）
-	Detail string     // 图片细节级别（low/high/auto）
+	FromToolResult bool       `json:"-"`
+	Source         FileSource // 统一的文件来源（URL 或 base64）
+	Detail         string     // 图片细节级别（low/high/auto）
 }
 
 // NewFileMeta 创建新的 FileMeta

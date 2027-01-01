@@ -8,8 +8,9 @@ import (
 
 // ChatCapabilities 描述目标 Chat 接口的扩展字段，未知目标沿用标准协议。
 type ChatCapabilities struct {
-	PreserveHistory bool
-	effort          map[string]string
+	PreserveHistory  bool
+	InlineToolImages bool
+	effort           map[string]string
 }
 
 // 只映射客户端显式给出的档位，未识别的值交给上游使用默认设置。
@@ -36,9 +37,11 @@ func ChatTarget(info convmeta.Meta, model string) ChatCapabilities {
 	}
 	switch strings.ToLower(strings.TrimSpace(model)) {
 	case "kimi-k3.2-flash":
-		return ChatCapabilities{PreserveHistory: true, effort: fiveLevels}
+		return ChatCapabilities{PreserveHistory: true, InlineToolImages: true, effort: fiveLevels}
 	case "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3",
-		"k3.2-flash", "k3.1-pro", "k3.1-pro-highspeed", "k3", "k3-256k", "glm-5.4":
+		"k3.2-flash", "k3.1-pro", "k3.1-pro-highspeed", "k3", "k3-256k":
+		return ChatCapabilities{PreserveHistory: true, InlineToolImages: true, effort: threeWithMax}
+	case "glm-5.4":
 		return ChatCapabilities{PreserveHistory: true, effort: threeWithMax}
 	case "deepseek-v4-pro", "deepseek-v4-flash", "deepseek-flash":
 		return ChatCapabilities{PreserveHistory: true, effort: deepSeekLevels}

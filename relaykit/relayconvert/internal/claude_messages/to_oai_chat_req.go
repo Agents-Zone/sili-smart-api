@@ -1,11 +1,13 @@
 package claudemessages
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/convmeta"
+	relaymedia "github.com/QuantumNous/new-api/relaykit/relayconvert/internal/media"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 )
@@ -24,6 +26,10 @@ type openRouterRequestReasoning struct {
 }
 
 func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info convmeta.Meta) (*dto.GeneralOpenAIRequest, error) {
+	return ClaudeMessagesRequestToOpenAIChatWithContext(context.Background(), claudeRequest, info)
+}
+
+func ClaudeMessagesRequestToOpenAIChatWithContext(ctx context.Context, claudeRequest dto.ClaudeRequest, info convmeta.Meta) (*dto.GeneralOpenAIRequest, error) {
 	openAIRequest := dto.GeneralOpenAIRequest{
 		Model:       claudeRequest.Model,
 		Temperature: claudeRequest.Temperature,
@@ -221,7 +227,7 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info con
 					if mediaMsg.IsStringContent() {
 						oaiToolMessage.SetStringContent(mediaMsg.GetStringContent())
 					} else {
-						text, images, err := chatToolResult(mediaMsg)
+						text, images, err := chatToolResult(ctx, mediaMsg, target.InlineToolImages)
 						if err != nil {
 							return nil, err
 						}
@@ -269,7 +275,7 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info con
 	return &openAIRequest, nil
 }
 
-func chatToolResult(result dto.ClaudeMediaMessage) (string, []dto.MediaContent, error) {
+func chatToolResult(ctx context.Context, result dto.ClaudeMediaMessage, inline bool) (string, []dto.MediaContent, error) {
 	parts, err := kitutil.Any2Type[[]dto.ClaudeMediaMessage](result.Content)
 	if err != nil {
 		return "", nil, fmt.Errorf("tool_result %q 内容格式无效: %w", result.ToolUseId, err)
@@ -285,11 +291,18 @@ func chatToolResult(result dto.ClaudeMediaMessage) (string, []dto.MediaContent, 
 			return "", nil, fmt.Errorf("tool_result %q 的图片缺少来源", result.ToolUseId)
 		}
 		url := source.GetRawData()
-		if !source.IsURL() {
-			if !strings.HasPrefix(part.Source.MediaType, "image/") {
+		if !source.IsURL() || inline {
+			data, mime := url, part.Source.MediaType
+			if source.IsURL() {
+				data, mime, err = relaymedia.ResolveBase64Data(ctx, source, "Claude 工具图片")
+				if err != nil || data == "" {
+					return "", nil, fmt.Errorf("tool_result %q 无法读取工具图片，请检查图片地址或提供 Base64 图片", result.ToolUseId)
+				}
+			}
+			if !strings.HasPrefix(mime, "image/") {
 				return "", nil, fmt.Errorf("tool_result %q 的图片类型无效", result.ToolUseId)
 			}
-			url = "data:" + part.Source.MediaType + ";base64," + url
+			url = "data:" + mime + ";base64," + data
 		}
 		imageIndex++
 		label := fmt.Sprintf("[tool_result %q image %d]", result.ToolUseId, imageIndex)

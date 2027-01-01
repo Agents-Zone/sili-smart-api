@@ -256,6 +256,10 @@ func EstimateRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *rela
 		if file.Source == nil {
 			continue
 		}
+		// 工具已声明图片类型。固定估价无需下载，按尺寸估算时由 getImageToken 按需读取。
+		if file.FromToolResult && file.FileType == types.FileTypeImage {
+			continue
+		}
 
 		// 如果文件类型未知且需要获取，通过 MIME 类型检测
 		if file.FileType == "" || (file.Source.IsURL() && shouldFetchFiles) {
