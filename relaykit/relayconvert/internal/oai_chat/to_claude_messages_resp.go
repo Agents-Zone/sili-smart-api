@@ -105,13 +105,25 @@ func StreamResponseOpenAI2Claude(openAIResponse *dto.ChatCompletionsStreamRespon
 		info = &convmeta.Values{}
 	}
 	state := info.EnsureClaudeConvertInfo()
+	if state.Done {
+		return nil
+	}
 	first := info.GetSendResponseCount() == 1
+	if len(openAIResponse.Choices) == 0 && len(state.PendingAfterTools) > 0 && (openAIResponse.Usage != nil || state.Usage != nil) {
+		events := flushAfterTools(info, state)
+		return append(events, streamClaudeChunk(openAIResponse, info, state, false)...)
+	}
 	if len(openAIResponse.Choices) > 0 {
 		choice := openAIResponse.Choices[0]
 		delta := choice.Delta
 		thought := delta.GetReasoningContent()
 		mixed := delta.GetContentString() != "" || len(delta.ToolCalls) > 0 || choice.FinishReason != nil
 		omit := thought != "" && convmeta.OptionsOf(info).Claude.OmitThinking
+		finalToolDelta := len(delta.ToolCalls) > 0 && choice.FinishReason != nil && *choice.FinishReason != ""
+		if state.LastMessagesType == convmeta.LastMessageTypeTools &&
+			(len(state.PendingAfterTools) > 0 || omit || finalToolDelta || (thought != "" && reasoning.ChatTarget(info, openAIResponse.Model).PreserveHistory)) {
+			return continueClaudeTools(openAIResponse, info, state, omit)
+		}
 		if omit || (thought != "" && mixed && reasoning.ChatTarget(info, openAIResponse.Model).PreserveHistory) {
 			// 同一分片可带多类增量。按 Claude 内容块顺序处理，结束标记和用量只发一次。
 			var events []*dto.ClaudeResponse
@@ -143,6 +155,41 @@ func StreamResponseOpenAI2Claude(openAIResponse *dto.ChatCompletionsStreamRespon
 		}
 	}
 	return streamClaudeChunk(openAIResponse, info, state, first)
+}
+
+// 续片可以只有参数而没有工具名称，关闭原块后无法再靠续片重建它。
+func continueClaudeTools(chunk *dto.ChatCompletionsStreamResponse, info convmeta.Meta, state *convmeta.ClaudeConvertInfo, omit bool) []*dto.ClaudeResponse {
+	choice := chunk.Choices[0]
+	delta := choice.Delta
+	if text := delta.GetReasoningContent(); text != "" && !omit {
+		state.PendingAfterTools = append(state.PendingAfterTools, dto.ChatCompletionsStreamResponseChoiceDelta{ReasoningContent: &text})
+	}
+	if delta.GetContentString() != "" {
+		state.PendingAfterTools = append(state.PendingAfterTools, dto.ChatCompletionsStreamResponseChoiceDelta{Content: delta.Content})
+	}
+	var events []*dto.ClaudeResponse
+	if len(delta.ToolCalls) != 0 {
+		tools := dto.ChatCompletionsStreamResponse{Choices: []dto.ChatCompletionsStreamResponseChoice{{
+			Delta: dto.ChatCompletionsStreamResponseChoiceDelta{ToolCalls: delta.ToolCalls},
+		}}}
+		events = streamClaudeChunk(&tools, info, state, false)
+	}
+	if choice.FinishReason != nil && *choice.FinishReason != "" {
+		events = append(events, flushAfterTools(info, state)...)
+		end := dto.ChatCompletionsStreamResponse{Choices: []dto.ChatCompletionsStreamResponseChoice{{FinishReason: choice.FinishReason}}, Usage: chunk.Usage}
+		events = append(events, streamClaudeChunk(&end, info, state, false)...)
+	}
+	return events
+}
+
+func flushAfterTools(info convmeta.Meta, state *convmeta.ClaudeConvertInfo) []*dto.ClaudeResponse {
+	var events []*dto.ClaudeResponse
+	for _, delta := range state.PendingAfterTools {
+		chunk := dto.ChatCompletionsStreamResponse{Choices: []dto.ChatCompletionsStreamResponseChoice{{Delta: delta}}}
+		events = append(events, streamClaudeChunk(&chunk, info, state, false)...)
+	}
+	state.PendingAfterTools = nil
+	return events
 }
 
 func streamClaudeChunk(openAIResponse *dto.ChatCompletionsStreamResponse, info convmeta.Meta, state *convmeta.ClaudeConvertInfo, first bool) []*dto.ClaudeResponse {
@@ -503,7 +550,8 @@ func FinalizeStreamResponseOpenAI2Claude(info convmeta.Meta) []*dto.ClaudeRespon
 	if stopReason == "" {
 		stopReason = "end_turn"
 	}
-	responses := stopOpenBlocks(state)
+	responses := flushAfterTools(info, state)
+	responses = append(responses, stopOpenBlocks(state)...)
 	responses = append(responses,
 		&dto.ClaudeResponse{
 			Type:  "message_delta",

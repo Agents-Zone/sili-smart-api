@@ -60,6 +60,8 @@ type ClaudeConvertInfo struct {
 
 	ToolCallBaseIndex      int
 	ToolCallMaxIndexOffset int
+	// 工具参数尚在传输时，推理和正文延后输出，保持工具块下标连续。
+	PendingAfterTools []dto.ChatCompletionsStreamResponseChoiceDelta
 }
 
 const (
