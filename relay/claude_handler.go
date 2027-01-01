@@ -185,6 +185,23 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 			}
 		}
 
+		if _, chat := convertedRequest.(*dto.GeneralOpenAIRequest); chat {
+			base, snapshot := info.GetEstimatePromptTokens(), info.TieredBillingSnapshot
+			if apiErr := accountClaudeChatHistory(c, info, claudeReq, jsonData); apiErr != nil {
+				info.TieredBillingSnapshot = snapshot
+				return apiErr
+			}
+			if info.GetEstimatePromptTokens() != base {
+				defer func() {
+					// 预扣会话复用，下一次选路从原始输入重新估算。
+					if newAPIError != nil {
+						info.SetEstimatePromptTokens(base)
+						info.TieredBillingSnapshot = snapshot
+						common.SetContextKey(c, constant.ContextKeyPromptTokens, base)
+					}
+				}()
+			}
+		}
 		logger.LogDebug(c, "requestBody: %s", jsonData)
 		body, closer, err := relaycommon.NewOutboundJSONBody(jsonData)
 		if err != nil {
