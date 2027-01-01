@@ -311,8 +311,10 @@ func (c *ClaudeRequest) GetTokenCountMeta() *types.TokenCountMeta {
 					texts = append(texts, string(b))
 				}
 			case "tool_result":
-				if media.Content != nil {
-					b, _ := kitutil.Marshal(media.Content)
+				content, images := splitClaudeToolResultImages(media.Content)
+				fileMeta = append(fileMeta, images...)
+				if content != nil {
+					b, _ := kitutil.Marshal(content)
 					texts = append(texts, string(b))
 				}
 			}
@@ -355,6 +357,39 @@ func (c *ClaudeRequest) GetTokenCountMeta() *types.TokenCountMeta {
 	tokenCountMeta.CombineText = strings.Join(texts, "\n")
 	tokenCountMeta.Files = fileMeta
 	return &tokenCountMeta
+}
+
+// ParseContent 已把工具结果中的内容块解为 []any，直接拆分可避免再次序列化大图。
+func splitClaudeToolResultImages(content any) (any, []*types.FileMeta) {
+	parts, ok := content.([]any)
+	if !ok || len(parts) == 0 {
+		return content, nil
+	}
+	var images []*types.FileMeta
+	remaining := make([]any, 0, len(parts))
+	for _, part := range parts {
+		block, _ := part.(map[string]any)
+		if block["type"] == "image" {
+			source, _ := block["source"].(map[string]any)
+			data, _ := source["url"].(string)
+			if data == "" {
+				data, _ = source["data"].(string)
+			}
+			if data != "" {
+				mime, _ := source["media_type"].(string)
+				images = append(images, &types.FileMeta{
+					FileType: types.FileTypeImage,
+					Source:   types.NewFileSourceFromData(data, mime),
+				})
+				continue
+			}
+		}
+		remaining = append(remaining, part)
+	}
+	if len(remaining) == 0 {
+		return nil, images
+	}
+	return remaining, images
 }
 
 func (c *ClaudeRequest) IsStream(ctx *http.Request) bool {
