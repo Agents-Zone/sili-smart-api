@@ -88,6 +88,11 @@ func chatCompletionsViaResponses(c *gin.Context, info *relaycommon.RelayInfo, ad
 		}
 	}
 
+	return chatJSONViaResponses(c, info, adaptor, chatJSON)
+}
+
+// 调用方已按渠道规则生成最终 Chat 请求，避免重复执行参数覆盖。
+func chatJSONViaResponses(c *gin.Context, info *relaycommon.RelayInfo, adaptor channel.Adaptor, chatJSON []byte) (*dto.Usage, *types.NewAPIError) {
 	var overriddenChatReq dto.GeneralOpenAIRequest
 	if err := common.Unmarshal(chatJSON, &overriddenChatReq); err != nil {
 		return nil, types.NewError(err, types.ErrorCodeChannelParamOverrideInvalid, types.ErrOptionWithSkipRetry())

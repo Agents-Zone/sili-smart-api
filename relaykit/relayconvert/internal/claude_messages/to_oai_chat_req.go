@@ -49,6 +49,7 @@ func ClaudeMessagesRequestToOpenAIChatWithContext(ctx context.Context, claudeReq
 
 	isOpenRouter := convmeta.OptionsOf(info).OpenRouterDialect
 	target := reasoning.ChatTarget(info, claudeRequest.Model)
+	inlineToolImages := target.InlineToolImages && !convmeta.OptionsOf(info).Claude.DeferToolImageInlining
 	thinkingAllowed := claudeRequest.Thinking == nil || claudeRequest.Thinking.Type != "disabled"
 	preserveHistory := target.PreserveHistory && thinkingAllowed
 	var effort string
@@ -227,7 +228,7 @@ func ClaudeMessagesRequestToOpenAIChatWithContext(ctx context.Context, claudeReq
 					if mediaMsg.IsStringContent() {
 						oaiToolMessage.SetStringContent(mediaMsg.GetStringContent())
 					} else {
-						text, images, err := chatToolResult(ctx, mediaMsg, target.InlineToolImages)
+						text, images, err := chatToolResult(ctx, mediaMsg, inlineToolImages)
 						if err != nil {
 							return nil, err
 						}

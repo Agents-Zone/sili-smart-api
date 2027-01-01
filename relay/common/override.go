@@ -175,6 +175,27 @@ func buildLegacyParamOverride(paramOverride map[string]interface{}) map[string]i
 	return legacy
 }
 
+// MayOverrideModel 用于判断是否需要先解析目标模型，其他覆盖仍只执行一次。
+func MayOverrideModel(override map[string]any) bool {
+	if _, ok := override["model"]; ok {
+		return true
+	}
+	ops, _ := tryParseOperations(override)
+	for _, op := range ops {
+		if op.Path == "model" || op.To == "model" || op.Path == "*" {
+			return true
+		}
+		if op.Mode == "sync_fields" {
+			from, _ := parseSyncTarget(op.From)
+			to, _ := parseSyncTarget(op.To)
+			if from.kind == "json" && from.key == "model" || to.kind == "json" && to.key == "model" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func ApplyParamOverrideWithRelayInfo(jsonData []byte, info *RelayInfo) ([]byte, error) {
 	paramOverride := getParamOverrideMap(info)
 	if len(paramOverride) == 0 {

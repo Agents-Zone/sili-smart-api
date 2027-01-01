@@ -21,6 +21,8 @@ type Options struct {
 }
 
 type ClaudeOptions struct {
+	// 预览渠道的模型改写规则时不下载工具图片。
+	DeferToolImageInlining bool
 	// 只控制客户端展示，不更改历史回传和上游计费数据。
 	OmitThinking bool
 	// ThinkingAdapterEnabled turns "-thinking"-suffixed OpenAI model names
