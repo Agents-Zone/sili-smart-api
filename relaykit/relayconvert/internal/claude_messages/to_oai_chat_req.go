@@ -133,7 +133,20 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info con
 		}
 	}
 
+	// 并行调用的 tool 消息必须连续，图片等本轮工具结果齐全后再交给 user 消息。
+	var toolImages []dto.MediaContent
+	flushToolImages := func() {
+		if len(toolImages) != 0 {
+			msg := dto.Message{Role: "user"}
+			msg.SetMediaContent(toolImages)
+			openAIMessages = append(openAIMessages, msg)
+			toolImages = nil
+		}
+	}
 	for _, claudeMessage := range claudeRequest.Messages {
+		if claudeMessage.Role != "user" || claudeMessage.IsStringContent() {
+			flushToolImages()
+		}
 		openAIMessage := dto.Message{
 			Role: claudeMessage.Role,
 		}
@@ -186,9 +199,12 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info con
 					if mediaMsg.IsStringContent() {
 						oaiToolMessage.SetStringContent(mediaMsg.GetStringContent())
 					} else {
-						mediaContents := mediaMsg.ParseMediaContent()
-						encodedJSON, _ := kitutil.Marshal(mediaContents)
-						oaiToolMessage.SetStringContent(string(encodedJSON))
+						text, images, err := chatToolResult(mediaMsg)
+						if err != nil {
+							return nil, err
+						}
+						oaiToolMessage.SetStringContent(text)
+						toolImages = append(toolImages, images...)
 					}
 					openAIMessages = append(openAIMessages, oaiToolMessage)
 				}
@@ -198,6 +214,10 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info con
 				openAIMessage.SetToolCalls(toolCalls)
 			}
 			if len(mediaMessages) > 0 && len(toolCalls) == 0 {
+				if len(toolImages) > 0 {
+					mediaMessages = append(toolImages, mediaMessages...)
+					toolImages = nil
+				}
 				openAIMessage.SetMediaContent(mediaMessages)
 			}
 		}
@@ -206,8 +226,43 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info con
 		}
 	}
 
+	flushToolImages()
 	openAIRequest.Messages = openAIMessages
 	return &openAIRequest, nil
+}
+
+func chatToolResult(result dto.ClaudeMediaMessage) (string, []dto.MediaContent, error) {
+	parts, err := kitutil.Any2Type[[]dto.ClaudeMediaMessage](result.Content)
+	if err != nil {
+		return "", nil, fmt.Errorf("tool_result %q 内容格式无效: %w", result.ToolUseId, err)
+	}
+	var images []dto.MediaContent
+	imageIndex := 0
+	for i, part := range parts {
+		if part.Type != "image" {
+			continue
+		}
+		source := part.ToFileSource()
+		if source == nil {
+			return "", nil, fmt.Errorf("tool_result %q 的图片缺少来源", result.ToolUseId)
+		}
+		url := source.GetRawData()
+		if !source.IsURL() {
+			if !strings.HasPrefix(part.Source.MediaType, "image/") {
+				return "", nil, fmt.Errorf("tool_result %q 的图片类型无效", result.ToolUseId)
+			}
+			url = "data:" + part.Source.MediaType + ";base64," + url
+		}
+		imageIndex++
+		label := fmt.Sprintf("[tool_result %q image %d]", result.ToolUseId, imageIndex)
+		parts[i] = dto.ClaudeMediaMessage{Type: "text", Text: &label}
+		images = append(images,
+			dto.MediaContent{Type: "text", Text: label},
+			dto.MediaContent{Type: "image_url", ImageUrl: &dto.MessageImageUrl{Url: url}},
+		)
+	}
+	encoded, err := kitutil.Marshal(parts)
+	return string(encoded), images, err
 }
 
 func requestToJSONString(v interface{}) string {
