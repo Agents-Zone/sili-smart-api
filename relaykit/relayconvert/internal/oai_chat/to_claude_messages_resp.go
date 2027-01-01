@@ -7,6 +7,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/reasonmap"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/convmeta"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/samber/lo"
 )
 
@@ -104,6 +105,41 @@ func StreamResponseOpenAI2Claude(openAIResponse *dto.ChatCompletionsStreamRespon
 		info = &convmeta.Values{}
 	}
 	state := info.EnsureClaudeConvertInfo()
+	first := info.GetSendResponseCount() == 1
+	if len(openAIResponse.Choices) > 0 {
+		choice := openAIResponse.Choices[0]
+		delta := choice.Delta
+		thought := delta.GetReasoningContent()
+		mixed := delta.GetContentString() != "" || len(delta.ToolCalls) > 0 || choice.FinishReason != nil
+		if thought != "" && mixed && reasoning.ChatTarget(info, openAIResponse.Model).PreserveHistory {
+			// 同一分片可带多类增量。按 Claude 内容块顺序处理，结束标记和用量只发一次。
+			var events []*dto.ClaudeResponse
+			emit := func(part dto.ChatCompletionsStreamResponseChoiceDelta) {
+				chunk := *openAIResponse
+				chunk.Choices = []dto.ChatCompletionsStreamResponseChoice{{Delta: part}}
+				chunk.Usage = nil
+				events = append(events, streamClaudeChunk(&chunk, info, state, first)...)
+				first = false
+			}
+			emit(dto.ChatCompletionsStreamResponseChoiceDelta{ReasoningContent: &thought})
+			if delta.GetContentString() != "" {
+				emit(dto.ChatCompletionsStreamResponseChoiceDelta{Content: delta.Content})
+			}
+			if len(delta.ToolCalls) > 0 {
+				emit(dto.ChatCompletionsStreamResponseChoiceDelta{ToolCalls: delta.ToolCalls})
+			}
+			if choice.FinishReason != nil {
+				end := *openAIResponse
+				end.Choices = []dto.ChatCompletionsStreamResponseChoice{{FinishReason: choice.FinishReason}}
+				events = append(events, streamClaudeChunk(&end, info, state, false)...)
+			}
+			return events
+		}
+	}
+	return streamClaudeChunk(openAIResponse, info, state, first)
+}
+
+func streamClaudeChunk(openAIResponse *dto.ChatCompletionsStreamResponse, info convmeta.Meta, state *convmeta.ClaudeConvertInfo, first bool) []*dto.ClaudeResponse {
 	if state.Done {
 		return nil
 	}
@@ -139,7 +175,7 @@ func StreamResponseOpenAI2Claude(openAIResponse *dto.ChatCompletionsStreamRespon
 		}
 		state.LastMessagesType = convmeta.LastMessageTypeNone
 	}
-	if info.GetSendResponseCount() == 1 {
+	if first {
 		msg := &dto.ClaudeMediaMessage{
 			Id:    openAIResponse.Id,
 			Model: openAIResponse.Model,
@@ -485,11 +521,17 @@ func ResponseOpenAI2Claude(openAIResponse *dto.OpenAITextResponse, info convmeta
 		Role:  "assistant",
 		Model: openAIResponse.Model,
 	}
+	target := reasoning.ChatTarget(info, openAIResponse.Model)
 	for _, choice := range openAIResponse.Choices {
 		stopReason = stopReasonOpenAI2Claude(choice.FinishReason)
 		textContent := choice.Message.StringContent()
 		toolCalls := choice.Message.ParseToolCalls()
-		if textContent != "" || len(toolCalls) == 0 {
+		thought := choice.Message.GetReasoningContent()
+		hasThinking := target.PreserveHistory && thought != ""
+		if hasThinking {
+			contents = append(contents, dto.ClaudeMediaMessage{Type: "thinking", Thinking: &thought})
+		}
+		if textContent != "" || (len(toolCalls) == 0 && !hasThinking) {
 			claudeContent := dto.ClaudeMediaMessage{}
 			claudeContent.Type = "text"
 			claudeContent.SetText(textContent)

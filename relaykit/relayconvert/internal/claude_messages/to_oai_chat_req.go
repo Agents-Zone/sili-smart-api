@@ -7,6 +7,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/convmeta"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 )
 
 const (
@@ -41,6 +42,8 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info con
 	}
 
 	isOpenRouter := convmeta.OptionsOf(info).OpenRouterDialect
+	target := reasoning.ChatTarget(info, claudeRequest.Model)
+	preserveHistory := target.PreserveHistory && (claudeRequest.Thinking == nil || claudeRequest.Thinking.Type != "disabled")
 	if isOpenRouter {
 		if effort := claudeRequest.GetEfforts(); effort != "" {
 			effortBytes, _ := kitutil.Marshal(effort)
@@ -158,10 +161,15 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info con
 				return nil, err
 			}
 			var toolCalls []dto.ToolCallRequest
+			var history strings.Builder
 			mediaMessages := make([]dto.MediaContent, 0, len(content))
 
 			for _, mediaMsg := range content {
 				switch mediaMsg.Type {
+				case "thinking":
+					if preserveHistory && claudeMessage.Role == "assistant" && mediaMsg.Thinking != nil {
+						history.WriteString(*mediaMsg.Thinking)
+					}
 				case "text", "input_text":
 					message := dto.MediaContent{
 						Type:         "text",
@@ -210,8 +218,24 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info con
 				}
 			}
 
+			if history.Len() > 0 {
+				openAIMessage.ReasoningContent = kitutil.GetPointer(history.String())
+				if len(toolCalls) == 0 && len(mediaMessages) == 0 {
+					openAIMessage.SetStringContent("")
+				}
+			}
 			if len(toolCalls) > 0 {
 				openAIMessage.SetToolCalls(toolCalls)
+				// 同一轮可以同时包含说明文字和工具调用，两者都属于助手历史。
+				if history.Len() > 0 {
+					var text strings.Builder
+					for _, part := range mediaMessages {
+						text.WriteString(part.Text)
+					}
+					if text.Len() > 0 {
+						openAIMessage.SetStringContent(text.String())
+					}
+				}
 			}
 			if len(mediaMessages) > 0 && len(toolCalls) == 0 {
 				if len(toolImages) > 0 {
