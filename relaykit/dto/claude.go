@@ -359,10 +359,19 @@ func (c *ClaudeRequest) GetTokenCountMeta() *types.TokenCountMeta {
 	return &tokenCountMeta
 }
 
+// ClaudeToolResultBlocks 只展开内容块数组和单独的图片块，普通 JSON 对象保留原结构。
+func ClaudeToolResultBlocks(content any) []any {
+	if block, ok := content.(map[string]any); ok && block["type"] == "image" {
+		return []any{block}
+	}
+	parts, _ := content.([]any)
+	return parts
+}
+
 // ParseContent 已把工具结果中的内容块解为 []any，直接拆分可避免再次序列化大图。
 func splitClaudeToolResultImages(content any) (any, []*types.FileMeta) {
-	parts, ok := content.([]any)
-	if !ok || len(parts) == 0 {
+	parts := ClaudeToolResultBlocks(content)
+	if len(parts) == 0 {
 		return content, nil
 	}
 	var images []*types.FileMeta

@@ -276,15 +276,26 @@ func ClaudeMessagesRequestToOpenAIChatWithContext(ctx context.Context, claudeReq
 }
 
 func chatToolResult(ctx context.Context, result dto.ClaudeMediaMessage, inline bool) (string, []dto.MediaContent, error) {
-	parts, err := kitutil.Any2Type[[]dto.ClaudeMediaMessage](result.Content)
-	if err != nil {
-		return "", nil, fmt.Errorf("tool_result %q 内容格式无效: %w", result.ToolUseId, err)
+	parts := dto.ClaudeToolResultBlocks(result.Content)
+	if parts == nil {
+		encoded, err := kitutil.Marshal(result.Content)
+		return string(encoded), nil, err
 	}
 	var images []dto.MediaContent
 	imageIndex := 0
-	for i, part := range parts {
-		if part.Type != "image" {
+	// ParseContent 生成的临时数组可就地替换，扩展字段和普通 JSON 值不经过内容块结构体。
+	for i, value := range parts {
+		block, _ := value.(map[string]any)
+		if block["type"] != "image" {
+			// 保持标准文本块原有的序列化顺序。
+			if text, ok := block["text"].(string); ok && len(block) == 2 && block["type"] == "text" {
+				parts[i] = dto.ClaudeMediaMessage{Type: "text", Text: &text}
+			}
 			continue
+		}
+		part, err := kitutil.Any2Type[dto.ClaudeMediaMessage](block)
+		if err != nil {
+			return "", nil, fmt.Errorf("tool_result %q 图片格式无效: %w", result.ToolUseId, err)
 		}
 		source := part.ToFileSource()
 		if source == nil {
