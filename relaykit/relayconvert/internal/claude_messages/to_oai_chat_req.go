@@ -43,9 +43,23 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info con
 
 	isOpenRouter := convmeta.OptionsOf(info).OpenRouterDialect
 	target := reasoning.ChatTarget(info, claudeRequest.Model)
-	preserveHistory := target.PreserveHistory && (claudeRequest.Thinking == nil || claudeRequest.Thinking.Type != "disabled")
+	thinkingAllowed := claudeRequest.Thinking == nil || claudeRequest.Thinking.Type != "disabled"
+	preserveHistory := target.PreserveHistory && thinkingAllowed
+	var effort string
+	if len(claudeRequest.OutputConfig) != 0 {
+		effort = claudeRequest.GetEfforts()
+	}
+	if effort != "" {
+		if thinkingAllowed && !isOpenRouter {
+			openAIRequest.ReasoningEffort = target.MapEffort(effort)
+		}
+		// 同一请求重试可能切换到不支持档位的目标，日志应以本次转换为准。
+		if info != nil {
+			info.SetReasoningEffort(openAIRequest.ReasoningEffort)
+		}
+	}
 	if isOpenRouter {
-		if effort := claudeRequest.GetEfforts(); effort != "" {
+		if effort != "" {
 			effortBytes, _ := kitutil.Marshal(effort)
 			openAIRequest.Verbosity = effortBytes
 		}
