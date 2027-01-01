@@ -797,6 +797,9 @@ func (info *RelayInfo) ConvOptions() *convmeta.Options {
 		PreserveThinkingSuffix: model_setting.ShouldPreserveThinkingSuffix,
 	}
 	if info != nil {
+		if req, ok := info.Request.(*dto.ClaudeRequest); ok && req != nil && req.Thinking != nil {
+			options.Claude.OmitThinking = req.Thinking.Type == "disabled" || req.Thinking.Display == "omitted"
+		}
 		info.convOptions = options
 	}
 	return options

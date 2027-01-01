@@ -111,7 +111,8 @@ func StreamResponseOpenAI2Claude(openAIResponse *dto.ChatCompletionsStreamRespon
 		delta := choice.Delta
 		thought := delta.GetReasoningContent()
 		mixed := delta.GetContentString() != "" || len(delta.ToolCalls) > 0 || choice.FinishReason != nil
-		if thought != "" && mixed && reasoning.ChatTarget(info, openAIResponse.Model).PreserveHistory {
+		omit := thought != "" && convmeta.OptionsOf(info).Claude.OmitThinking
+		if omit || (thought != "" && mixed && reasoning.ChatTarget(info, openAIResponse.Model).PreserveHistory) {
 			// 同一分片可带多类增量。按 Claude 内容块顺序处理，结束标记和用量只发一次。
 			var events []*dto.ClaudeResponse
 			emit := func(part dto.ChatCompletionsStreamResponseChoiceDelta) {
@@ -121,7 +122,12 @@ func StreamResponseOpenAI2Claude(openAIResponse *dto.ChatCompletionsStreamRespon
 				events = append(events, streamClaudeChunk(&chunk, info, state, first)...)
 				first = false
 			}
-			emit(dto.ChatCompletionsStreamResponseChoiceDelta{ReasoningContent: &thought})
+			if !omit {
+				emit(dto.ChatCompletionsStreamResponseChoiceDelta{ReasoningContent: &thought})
+			} else if first {
+				// 仅含推理的首帧也必须发送 message_start。
+				emit(dto.ChatCompletionsStreamResponseChoiceDelta{})
+			}
 			if delta.GetContentString() != "" {
 				emit(dto.ChatCompletionsStreamResponseChoiceDelta{Content: delta.Content})
 			}
@@ -527,7 +533,7 @@ func ResponseOpenAI2Claude(openAIResponse *dto.OpenAITextResponse, info convmeta
 		textContent := choice.Message.StringContent()
 		toolCalls := choice.Message.ParseToolCalls()
 		thought := choice.Message.GetReasoningContent()
-		hasThinking := target.PreserveHistory && thought != ""
+		hasThinking := target.PreserveHistory && thought != "" && !convmeta.OptionsOf(info).Claude.OmitThinking
 		if hasThinking {
 			contents = append(contents, dto.ClaudeMediaMessage{Type: "thinking", Thinking: &thought})
 		}

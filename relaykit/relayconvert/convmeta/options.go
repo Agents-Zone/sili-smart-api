@@ -21,6 +21,8 @@ type Options struct {
 }
 
 type ClaudeOptions struct {
+	// 只控制客户端展示，不更改历史回传和上游计费数据。
+	OmitThinking bool
 	// ThinkingAdapterEnabled turns "-thinking"-suffixed OpenAI model names
 	// into Claude extended-thinking requests.
 	ThinkingAdapterEnabled bool
